@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PUBLIC_TREE_RULES } from './pages-artifact-policy.mjs';
 import hidden from './lib/hidden-terms.cjs';
+import areaRules from './lib/daejeon-areas.cjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = 'https://01023978629.github.io/manmool';
@@ -24,20 +25,12 @@ const fail = [];
 const ok = [];
 const check = (cond, bad, good) => { if (cond) ok.push(good); else fail.push(bad); };
 
-export const GU_KEYS = Object.freeze({ '중구': 'jung-gu', '서구': 'seo-gu', '유성구': 'yuseong-gu', '대덕구': 'daedeok-gu', '동구': 'dong-gu' });
-export const MIN_CASES = 3;
-/* 글에 구 글자가 없고 동만 있을 때 받는 대전 동→구 표(이 저장소가 실제로 쓰는 동만 적는다 — 모르는 동은 구 글자가 있어야 받는다). */
-export const DONG_GU = Object.freeze({
-  '관평동': '유성구', '노은동': '유성구', '교촌동': '유성구', '죽동': '유성구', '상대동': '유성구',
-  '법동': '대덕구', '송촌동': '대덕구', '목상동': '대덕구',
-  '문창동': '중구', '목동': '중구', '문화동': '중구', '오류동': '중구',
-  '탄방동': '서구', '둔산동': '서구', '월평동': '서구', '복수동': '서구', '관저동': '서구',
-  '용전동': '동구', '낭월동': '동구',
-});
-const OTHER_CITY = /세종|청주|공주|논산|부여|계룡|금산|옥천|보은|영동|천안|아산|충남|충북|충청/;
+/* 구 이름·동→구 표(DONG_GU)·다른 시·도 낱말·공개 글자는 scripts/lib/daejeon-areas.cjs 한 곳(2026-11-29 — scripts/add-case.mjs 도 같은 규칙으로 구를 등록한다).
+   동→구 표에 없는 동이라도 다른 등록 글이 '대전 ○구 ○○동' 으로 적었으면 그 구로 받는다(knownDongGu) — 새 동마다 표를 고치지 않는다. */
+export const { GU_KEYS, MIN_CASES, DONG_GU } = areaRules;
+const { OTHER_CITY, word, isCase, publicText } = areaRules;
 /* 글에 '대전 ○구' 가 있어도 구별 쪽에 넣지 않을 글 — {slug: '이유'}. 지금은 없다. */
 const EXCLUDED = Object.freeze({});
-const word = (w) => new RegExp(`(?:^|[^가-힣])${w}(?![가-힣])`);
 
 const site = JSON.parse(read('data/site.json'));
 const all = Array.isArray(site.insights) ? site.insights : [];
@@ -45,13 +38,6 @@ const bySlug = new Map(all.map((a) => [a.slug, a]));
 const published = all.filter((a) => a && a.published !== false);
 // 생성기와 같은 순서: 날짜 내림차순(같은 날짜는 원래 순서).
 const ordered = published.map((a, i) => [a, i]).sort((x, y) => (String(y[0].date || '') > String(x[0].date || '') ? 1 : String(y[0].date || '') < String(x[0].date || '') ? -1 : x[1] - y[1])).map(([a]) => a);
-const isCase = (a) => !!(a && a.caseSummary && Object.keys(a.caseSummary).length);
-const publicText = (a) => {
-  const place = a.place || {};
-  const summary = a.caseSummary || {};
-  return [a.title, a.excerpt, place.name, place.address, summary.site, summary.issue, summary.work, summary.result,
-    ...(a.body || []).flatMap((s) => [s.h, s.p, s.imgCaption])].filter(Boolean).join('\n');
-};
 
 /* ① post-areas.json — 글자로 확인되는 구만 */
 let areas = {};
@@ -59,6 +45,9 @@ try {
   areas = JSON.parse(read('scripts/post-areas.json'));
   check(areas && typeof areas === 'object' && !Array.isArray(areas), 'scripts/post-areas.json 이 {slug: {gu, dong?}} 객체가 아니다', 'post-areas.json 꼴');
 } catch (e) { fail.push('scripts/post-areas.json 을 읽지 못했다: ' + e.message); areas = {}; }
+const dongTable = areaRules.knownDongGu(areas, bySlug);
+for (const c of dongTable.conflicts) fail.push(`post-areas.json: 같은 동이 서로 다른 구로 등록됐다 — ${c}`);
+const dongGu = dongTable.map;
 for (const [slug, entry] of Object.entries(areas)) {
   const a = bySlug.get(slug);
   const where = `post-areas.json "${slug}"`;
@@ -74,10 +63,10 @@ for (const [slug, entry] of Object.entries(areas)) {
   if (dong !== undefined) {
     check(typeof dong === 'string' && /^[가-힣0-9]{1,6}동$/.test(dong) && word(dong).test(text),
       `${where}: dong "${dong}" 이 글에 글자로 없다 — 글에 적힌 동만 쓴다`, `${where} 동 글자`);
-    if (Object.hasOwn(DONG_GU, dong)) check(DONG_GU[dong] === entry.gu, `${where}: ${dong} 은 대전 ${DONG_GU[dong]} 인데 ${entry.gu} 로 적었다`, `${where} 동-구 일치`);
+    if (dongGu.has(dong)) check(dongGu.get(dong) === entry.gu, `${where}: ${dong} 은 대전 ${dongGu.get(dong)} 인데 ${entry.gu} 로 적었다`, `${where} 동-구 일치`);
   }
   const guWritten = word(entry.gu).test(text);
-  const dongProves = typeof dong === 'string' && DONG_GU[dong] === entry.gu && word(dong).test(text);
+  const dongProves = typeof dong === 'string' && dongGu.get(dong) === entry.gu && word(dong).test(text);
   check(guWritten || dongProves, `${where}: 글에 "${entry.gu}" 글자도, 그 구의 동(표에 있는 것)도 없다 — 짐작으로 구를 붙이지 않는다`, `${where} 구 근거`);
   for (const [otherGu] of Object.entries(GU_KEYS)) {
     if (otherGu !== entry.gu) check(!new RegExp(`대전\\s*${otherGu}(?![가-힣])`).test(text), `${where}: 글에 "대전 ${otherGu}" 가 적혀 있는데 ${entry.gu} 로 넣었다`, `${where} 다른 구 없음`);

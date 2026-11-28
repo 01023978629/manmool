@@ -6,7 +6,8 @@
    검사 파일 자체가 이름을 퍼뜨렸다. 이제 낱말마다 sha256 과 글자 수만 두고, 검사할 글을 같은 길이로 잘라
    해시해 대조한다(부분 일치 — 예전 정규식 /이름/ 과 같은 동작). 낱말 목록은 대표 PC 의 비공개 인수인계서에 있다.
 
-   쓰는 곳: tests/recent-cases-*.test.cjs(사례 글), tests/aluminum-screen-case.e2e.cjs, scripts/ensure-area-pages.mjs.
+   쓰는 곳: scripts/lib/case-checks.cjs(모든 공개 글·모든 묶음 — tests/published-posts.test.cjs, scripts/add-case.mjs, 2026-11-29 부터.
+   그 전에는 tests/recent-cases-*.test.cjs 묶음 검사가 썼다), tests/aluminum-screen-case.*, scripts/ensure-area-pages.mjs, scripts/ensure-post-extras.mjs.
    낱말을 더하려면 sha256(낱말, utf8) 과 Array.from(낱말).length 를 아래 묶음에 더한다 — 낱말 글자는 적지 않는다. */
 const crypto = require('node:crypto');
 

@@ -4,6 +4,29 @@
 > 2026-09-06 확인: 공개 배포는 `scripts/build-pages-artifact.mjs`가 만든 `_site` 허용목록을 사용한다.
 > 아래 2026-08-10 상태·커밋·검사 개수는 과거 기록이다. 작업 전 최신 `origin/main`과 배포 결과를 확인한다.
 
+## 사례 올리기(가벼운 방법) — 2026-11-29 부터
+
+대표가 승인한 사례 초안(`…\만물\사례 작성\<YYYY-MM-DD_현장_공정>\web\insights-entry.json` — `published:false` + `web\assets\cases\*.jpg`)을 올릴 때는 **명령 하나**다.
+
+```bash
+node scripts/add-case.mjs "<사례 작성 폴더>" --dry-run        # 검사·자리 계획만(아무것도 쓰지 않음)
+node scripts/add-case.mjs "<사례 작성 폴더>" ["<다른 폴더>" …]   # 실제로 올리기(여러 건 한 번에 가능, 같은 날짜는 준 차례대로)
+node --test tests/published-posts.test.cjs                    # 확인 → 커밋·PR
+```
+
+- 스크립트가 다 한다: 초안을 공통 규칙(`scripts/lib/case-checks.cjs` — 동·호수·층·라인·도로명·전화·메일·좌표·협력사·작업자 이름(hidden-terms)·금액·고객 호칭·과장,
+  사진 EXIF/GPS/XMP·ICC/C2PA·주석·480KB·긴 변 1600px, 설명·캡션, 표지는 본문 사진, 소개글 '사진 N장' = 실제 장수, 관련 글은 살아 있는 같은 서비스 글·옛 주소 아님 …)과
+  글별 규칙(`scripts/post-rules.json`)으로 보고 **하나라도 걸리면 아무 파일도 쓰지 않는다** → 사진 복사(sha256 확인)·축소본(`build-image-variants.py --only`)·
+  `data/site.json` 날짜 자리(그 날짜보다 오래된 첫 공개 글 앞)·`scripts/post-areas.json` 구 등록(글에 '대전 ○구'·아는 동이 있을 때만)·장부 한 줄
+  (`tests/fixtures/published-posts.json`)·`prerender-posts.py`(글 쪽·목록·RSS·누수 색인·**누수 쪽 카드**·구별 쪽·**sitemap**) → 저장소 파일로 다시 검사 → 바뀐 파일 요약.
+- PR 에 들어가는 것: `data/site.json`·장부·`scripts/post-areas.json`(대전 사례만)·사진·축소본·생성물. **검사 파일·fixture·ensure 스크립트·워크플로는 고치지 않는다**
+  (대표 사례·lastmod·카드 수·카드 자리·구별 건수는 숫자로 못 박지 않고 규칙으로 계산해 본다). 묶음별 `docs/recent-cases-*.md`·AGENTS 인수인계 항목도 더 쓰지 않는다 — PR 설명이면 된다.
+- 손으로 할 것: 초안 문구가 규칙에 걸리면 사례 작성 폴더의 초안을 고친다(대표 확인). 꼭 예외로 둘 표현은 `scripts/post-rules.json` `exempt` 에 규칙 id·slug·이유
+  (예: 2층 단독주택 — 층수가 세대를 좁히지 않음). 누수 카드의 짧은 말·위치 줄을 바꾸고 싶으면 `scripts/leak-cards.json` `cards[slug]` 에 `caption`·`small`(없으면 표지 사진 문단 제목·'장소 · 날짜 기록').
+- 공개한 글을 일부러 고칠 때: `data/site.json` 을 고친 뒤 `node scripts/add-case.mjs --rehash <slug> --reason "2026-12-01 대표 요청으로 문장 고침"` — 장부 그 줄만 바뀐다.
+  공개를 내릴 때는 장부 줄에 `"retired": "날짜 이유"` 를 달고 옛 주소는 `scripts/post-redirects.json`. site.json 의 insights 밖(회사·FAQ·후기)을 고쳤으면 장부 `siteRestHash` 하나만 바꾼다(검사가 새 값을 알려 준다).
+- 대표 지시(예: '이 글에는 우수관을 쓰지 않는다')는 그 글의 규칙으로 `scripts/post-rules.json` `rules` 에 남긴다 — 은퇴한 묶음 검사의 글별 규칙 33개가 거기 있다.
+
 ## 이 저장소가 무엇인가
 
 ### 2026-11-28 배포 — 공개 직전에 이 커밋이 아직 main 머리인지 본다(옛 커밋이 새 공개를 덮은 일)
@@ -413,13 +436,15 @@ for f in scripts/ensure-*.mjs; do node "$f" >/dev/null 2>&1 || echo "FAIL $f"; d
 **블로그 글은 `posts/*.html` 을 손으로 만들지 마라.** 그건 생성물이다.
 정본은 `data/site.json` 의 `insights` 하나뿐이고, 거기에 항목을 넣은 뒤
 `python3 scripts/prerender-posts.py` 를 돌리면 `posts/<slug>.html` 과
-`blog.html` 목록이 함께 만들어진다. `sitemap.xml` 만 따로 챙기면 된다.
+`blog.html` 목록이 함께 만들어진다. (2026-11-29) `sitemap.xml` 의 글·목록·구별 쪽 줄과 `leak.html` 누수 카드 칸도 같이 맞춰진다 —
+사례를 새로 올릴 때는 이것까지 `node scripts/add-case.mjs` 가 한다(맨 위 '사례 올리기(가벼운 방법)').
 **생성 전에 반드시 `origin/main` 의 `data/site.json` 을 기준으로 삼아라.** 오래된
 로컬 사본으로 생성해 푸시하면 그 사이 main 에 들어간 글 40건의 개정과 `leak.html`
 의 기능(카톡 문의 버튼·신청 목적·서비스 디자인)이 통째로 옛날로 돌아간다 —
 2026-09-10 에 실제로 일어나 배포 게이트가 3번 연속 떨어졌다(복구 커밋 "복구: 옛 site.json 재생성으로 되돌아간 글·leak.html").
-`leak.html` 은 생성물이 아니다. 사례 카드를 넣을 때는 손으로 한 장 추가하고
-`scripts/ensure-promo-pages.mjs` 의 카드 수 핀을 같이 올린다.
+`leak.html` 은 대부분 손으로 고치는 쪽이지만 두 칸은 생성물이다 — 누수 후기 칸(leak-reviews 표시 사이)과 (2026-11-29) `#cases` 카드 칸.
+카드 칸은 `scripts/leak-cards.json`(옛 카드 순서·카드 없는 옛 글·글별 칸) + `data/site.json` 으로 그린다: 모든 공개 누수 글에 카드 한 장, 새 글은 날짜 자리.
+카드를 손으로 넣지 말고, 카드 수 핀도 없다(`ensure-promo-pages` 는 같은 규칙으로 센다).
 목록 검색은 정적 카드의 공개 제목·설명·분류·`caseSummary`만 사용한다.
 필터 UI를 바꾸면 `tests/case-finder.e2e.cjs`와 브랜드 화면 검사를 실행한다.
 실제 현장 사례는 `scripts/new-case-post.mjs` 에 6항목(동네+단지/증상/탐지 방법/
@@ -501,15 +526,15 @@ for f in scripts/ensure-*.mjs; do node "$f" >/dev/null 2>&1 || echo "FAIL $f"; d
 
 ## 글을 더할 때 (2026-09-19)
 
-정본은 `data/site.json` 의 `insights` 하나다. 넣은 뒤에 **손으로 같이 고칠 곳이 네 군데** 있다.
+정본은 `data/site.json` 의 `insights` 하나다. **사례는 `node scripts/add-case.mjs` 로 올린다(맨 위 '사례 올리기(가벼운 방법)')** — 아래 표는 그 스크립트가 하는 일이자,
+안내 글처럼 손으로 넣을 때 챙길 곳이다(2026-11-29 정리).
 
 | 고칠 곳 | 안 고치면 |
 |---|---|
-| `python3 scripts/prerender-posts.py` | `posts/*.html`·`blog.html`·`rss.xml`·`data/leak-case-index.json` 이 안 생긴다. CI 첫 단계가 `git diff --exit-code` 로 막는다 |
+| `python3 scripts/prerender-posts.py` | `posts/*.html`·`blog.html`·`rss.xml`·`data/leak-case-index.json`·누수 카드 칸·`area/`·`sitemap.xml`(글 줄·blog/leak/구별 쪽 `<lastmod>`) 이 안 맞는다. CI 첫 단계가 `git diff --exit-code` 로 막는다 |
 | `python3 scripts/prerender-designs.py` | 시안의 `tip`·`trendLabel` 을 고쳤다면 `designs/*.html` 8장이 옛 글을 들고 남는다. CI `Verify generated designs are current` 단계(`git diff --exit-code -- designs`, 2026-10-23 추가 — 그 전에는 CI 가 이 생성기를 돌리지 않아 잡지 못했다)가 잡는다 |
-| `sitemap.xml` 에 `posts/<slug>.html` 줄 | `ensure-site-integrity` 가 "sitemap 에 없다" 로 막는다 — **생성기가 손대지 않는다** |
-| `sitemap.xml` 의 `blog.html` `<lastmod>` | `ensure-weekly-leak-cases` 가 "목록의 최신 공개 글 수정일과 다르다" 로 막는다 |
-| (2026-11-25) 글에 '대전 ○구' 를 적었으면 `scripts/post-areas.json` 과 `sitemap.xml` 의 `area/daejeon-<구>.html` `<lastmod>` | `ensure-area-pages` 가 "post-areas.json 에 없다"·"lastmod 가 그 구 사례 최신일과 다르다" 로 막는다 |
+| 장부 `tests/fixtures/published-posts.json` 한 줄 | `tests/published-posts.test.cjs` 가 "공개 글인데 장부에 없다" 로 막는다(add-case 가 쓴다 — 고친 글은 `--rehash`) |
+| (2026-11-25) 글에 '대전 ○구' 를 적었으면 `scripts/post-areas.json` | `ensure-area-pages` 가 "post-areas.json 에 없다" 로 막는다(add-case 가 글자로 확인되는 구·동만 등록한다) |
 
 **목록 분야 필터(`case_group`)의 규칙은 두 곳에 따로 적혀 있다** — `scripts/prerender-posts.py`
 의 `case_group()` 과 `tests/case-finder.e2e.cjs` 의 `caseGroup()`. 검사가 생성기를 독립적으로

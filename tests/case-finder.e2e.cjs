@@ -26,6 +26,19 @@ const groupKeys = ['leak', 'interior', 'info'];
 const allSlugs = groupKeys.flatMap(group => [featured, ...published.filter(item => item !== featured)]
   .filter(item => item && caseGroup(item) === group).map(item => item.slug));
 const bySlug = new Map(published.map((item) => [item.slug, item]));
+// 2026-11-29: 검색 결과는 글 이름·건수를 적어 두지 않고 js/blog.js 와 같은 규칙으로 계산한다 — 같은 단지 사례가 새로 올라와도 이 파일을 고치지 않는다.
+// 검색 글자 = 목록 카드 data-search(제목·소개·분류·사례 요약), NFKC·소문자·띄어쓰기 없앰, 모든 낱말이 들어 있어야 한다. 보여 주는 차례는 전체 목록 차례(allSlugs).
+const normalizeSearch = (value) => String(value || '').normalize('NFKC').toLocaleLowerCase('ko-KR');
+const searchText = (item) => [item.title, item.excerpt, item.category, ...['site', 'issue', 'work', 'result'].map((key) => (item.caseSummary || {})[key])]
+  .map((value) => String(value || '')).join(' ');
+function expectedSearch(query, group = 'all') {
+  const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
+  return allSlugs.filter((slug) => {
+    const item = bySlug.get(slug);
+    const text = normalizeSearch(searchText(item)).replace(/\s/g, '');
+    return (group === 'all' || caseGroup(item) === group) && terms.every((term) => text.includes(term));
+  });
+}
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -155,13 +168,21 @@ test('기본 목록은 추가 데이터 요청 없이 접근 가능한 검색과
 
 test('단지명 띄어쓰기·여러 단어·전각 숫자를 찾고 작업 요약만 검색한다', async (t) => {
   const { page } = await openBlog(t);
-  await search(page, '금호 한사랑 평탄화', 1);
-  assert.deepEqual(await slugs(page, true), ['daejeon-geumho-hansarang-balcony-floor-screed']);
-  assert.equal(await page.locator('.insights-grid .insight-card:visible').count(), 1, '대표 사례가 검색 결과에서 빠짐');
-  await search(page, '선비마을 ３단지', 1);
-  assert.deepEqual(await slugs(page, true), ['seonbi-pipe-replacement']);
-  await search(page, '금호한사랑 양생', 0);
-  assert.equal(await page.locator('#caseEmpty').isVisible(), true, '본문 전용 단어까지 검색됨');
+  const spaced = expectedSearch('금호 한사랑 평탄화');
+  assert.ok(spaced.includes('daejeon-geumho-hansarang-balcony-floor-screed'), '띄어 쓴 단지명·여러 낱말로 찾는다');
+  await search(page, '금호 한사랑 평탄화', spaced.length);
+  assert.deepEqual(await slugs(page, true), spaced);
+  assert.equal(await page.locator('.insights-grid .insight-card:visible').count(), spaced.length, '대표 사례가 검색 결과에서 빠짐');
+  const fullWidth = expectedSearch('선비마을 ３단지');
+  assert.ok(fullWidth.includes('seonbi-pipe-replacement'), '전각 숫자를 찾는다');
+  await search(page, '선비마을 ３단지', fullWidth.length);
+  assert.deepEqual(await slugs(page, true), fullWidth);
+  // '양생' 은 금호한사랑 확장부 글의 본문에만 있다 — 본문은 검색하지 않는다.
+  const bodyOnly = expectedSearch('금호한사랑 양생');
+  assert.ok(!bodyOnly.includes('daejeon-geumho-hansarang-balcony-floor-screed'));
+  await search(page, '금호한사랑 양생', bodyOnly.length);
+  assert.deepEqual(await slugs(page, true), bodyOnly);
+  if (!bodyOnly.length) assert.equal(await page.locator('#caseEmpty').isVisible(), true, '본문 전용 단어까지 검색됨');
   await search(page, '금호한사랑 존재하지않는공정', 0);
   assert.equal(await page.locator('#caseEmpty').isVisible(), true, '검색 단어를 OR로 처리함');
 });
@@ -180,13 +201,16 @@ test('분야 필터는 대표 우선 대신 최신 날짜순이며 정보 글을
 
 test('검색과 분야를 함께 적용하고 결과 없음 안내에서 상담과 초기화로 이어진다', async (t) => {
   const { page } = await openBlog(t);
-  await search(page, '한밭우성 우수관', 1);
+  await search(page, '한밭우성 우수관', expectedSearch('한밭우성 우수관').length);
   await page.locator('[data-case-filter="leak"]').click();
-  assert.deepEqual(await slugs(page, true), ['apartment-balcony-rain-pipe-replacement']);
+  const hanbatLeak = expectedSearch('한밭우성 우수관', 'leak');
+  assert.ok(hanbatLeak.includes('apartment-balcony-rain-pipe-replacement'));
+  assert.deepEqual(await slugs(page, true), hanbatLeak);
   await page.locator('[data-case-filter="interior"]').click();
-  assert.equal(await cardLinks(page, true).count(), 0);
+  const hanbatInterior = expectedSearch('한밭우성 우수관', 'interior');
+  assert.deepEqual(await slugs(page, true), hanbatInterior);
   assert.equal(await page.locator('#caseSearch').inputValue(), '한밭우성 우수관');
-  assert.equal(await page.locator('#caseEmpty').isVisible(), true);
+  if (!hanbatInterior.length) assert.equal(await page.locator('#caseEmpty').isVisible(), true);
   for (const group of ['leak', 'interior', 'info']) {
     await search(page, '해당없는단지와공정', 0);
     await page.locator(`[data-case-filter="${group}"]`).click();
@@ -265,12 +289,11 @@ test('검색어는 텍스트로 처리하며 URL·저장소·네트워크에 쓰
 for (const width of [320, 390]) {
   test(`${width}px 모바일에서 검색·빈 결과·초기화가 가로 넘침 없이 동작한다`, async (t) => {
     const { page } = await openBlog(t, { viewport: { width, height: 844 }, isMobile: true });
-    // 2026-10-13: same complex now has separate coating and balcony-screed records.
-    await search(page, '금호한사랑', 2);
-    assert.deepEqual(await slugs(page, true), [
-      'geumho-hansarang-bathroom-coating-threshold-20260828',
-      'daejeon-geumho-hansarang-balcony-floor-screed'
-    ]);
+    // 2026-10-13: same complex now has separate coating and balcony-screed records(같은 단지 기록이 더 올라와도 계산값을 따른다).
+    const geumho = expectedSearch('금호한사랑');
+    assert.ok(['geumho-hansarang-bathroom-coating-threshold-20260828', 'daejeon-geumho-hansarang-balcony-floor-screed'].every((slug) => geumho.includes(slug)));
+    await search(page, '금호한사랑', geumho.length);
+    assert.deepEqual(await slugs(page, true), geumho);
     await search(page, '모바일에서찾을수없는현장'.repeat(6), 0);
     const metrics = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
@@ -310,15 +333,19 @@ for (const javaScriptEnabled of [false, true]) {
 
 test('검색·필터 후 전체로 돌아가도 분야별 결과 건수와 빈 구역 숨김을 유지한다', async (t) => {
   const { page } = await openBlog(t);
-  // 2026-10-11: 승인된 하부 연결부 교체 사례 추가로 삼호아파트 기록은 3건.
-  // 2026-11-12: 11/10 삼호아파트 베란다 우수관 하부 교체 사례 추가로 4건(모두 누수 분야).
-  // 2026-11-17: 11/16 삼호아파트 앞베란다 우수관 방수 사례 추가로 5건(모두 누수 분야).
-  await search(page, '삼호아파트', 5);
-  assert.equal(await page.locator('[data-case-group]:visible').count(), 1);
-  assert.equal(await page.locator('[data-case-group="leak"] [data-case-group-count]').innerText(), '5건');
+  // 삼호아파트 기록 건수·분야는 계산한다(2026-11-17 까지 3→4→5건으로 손으로 올렸다).
+  const samho = expectedSearch('삼호아파트');
+  assert.ok(samho.length >= 5);
+  await search(page, '삼호아파트', samho.length);
+  const samhoGroups = groupKeys.filter((group) => samho.some((slug) => caseGroup(bySlug.get(slug)) === group));
+  assert.deepEqual(await page.locator('[data-case-group]:visible').evaluateAll((items) => items.map((el) => el.dataset.caseGroup)), samhoGroups);
+  for (const group of samhoGroups) {
+    assert.equal(await page.locator(`[data-case-group="${group}"] [data-case-group-count]`).innerText(), `${samho.filter((slug) => caseGroup(bySlug.get(slug)) === group).length}건`);
+  }
   await page.locator('[data-case-filter="info"]').click();
-  assert.equal(await page.locator('[data-case-group]:visible').count(), 0);
-  assert.equal(await page.locator('#caseEmpty').isVisible(), true);
+  const samhoInfo = expectedSearch('삼호아파트', 'info');
+  assert.equal(await page.locator('[data-case-group]:visible').count(), samhoInfo.length ? 1 : 0);
+  if (!samhoInfo.length) assert.equal(await page.locator('#caseEmpty').isVisible(), true);
   await reset(page);
   assert.equal(await page.locator('[data-case-group]:visible').count(), 3);
   await page.locator('[data-case-filter="interior"]').click();

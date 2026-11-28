@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import checks from './lib/case-checks.cjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -39,28 +40,15 @@ check(/data-surface="leak-only"/.test(index) && /section\.dataset\.surface === '
 check(/"@type": "HomeAndConstructionBusiness"/.test(leakHead), 'leak.html 지역 업체 구조화 데이터가 없다');
 check(/"@type": "FAQPage"/.test(leakHead), 'leak.html FAQ 구조화 데이터가 없다');
 check(/og:image/.test(leakHead) && /case-hanbat-drain\.jpg/.test(leakHead), 'leak.html 공유용 실제 현장 이미지가 없다');
-// 카드 수는 이번 공개분에 못박는다 — 사례를 추가·정리할 때 이 숫자도 같이 올려야
-// 한다(카드가 조용히 사라지거나 중복 복사되는 사고를 잡는 핀이다).
-// 2026-10-31 33→34: 정보글 '11월 동파 예방'(실제 보온 작업 사진 재사용) 안내 카드 1장.
-// 2026-11-03 34→35: 선비마을 1단지 외벽(옹벽) 미장 보수 사례 카드 1장.
-// 2026-11-04 35→37: 목화아파트 양변기·천장 배수관(10/26)·아이파크시티 욕실 방수(8/30) 사례 카드 2장.
-//   같이 공개한 둔산동 데크 보수(10/21)는 인테리어 분야라 누수 랜딩 카드가 없다(ensure-public-leak-case-parity).
-// 2026-11-12 37→40: 삼호아파트·유원아파트 베란다 우수관 하부(11/10)·열매마을 우수관 박스(11/6) 사례 카드 3장(맨 앞, 날짜 순).
-// 라벨·링크 문구로 안내 글임을 밝힌다(winter-freeze-guide-20261028 검사).
-// 2026-11-13 40→42: 문창동 난방 분배기·밸브 교체·교촌동 미메이드아파트 온수 배관 보수(11/12) 사례 카드 2장(맨 앞, 날짜 순).
-//   같은 날 탄방동 바닥 미장은 인테리어 사례라 누수 랜딩 카드를 만들지 않는다.
-// 2026-11-17 42→45: 새여울아파트 양변기 배관 삽입(11/17)·삼호아파트 앞베란다 우수관 방수(11/16)는 맨 앞에,
-//   목양마을아파트 세면대 배관(11/10)은 11/12 카드 뒤·같은 날 삼호·유원 카드 앞(날짜 순). 열매마을 욕조 자리 방수·부분 미장(11/14)은
-//   인테리어 사례라 누수 랜딩 카드를 만들지 않는다.
-// 2026-11-18 45→46: 청주 용암동 태산그린아파트 옥상 배수구 2곳·앞베란다 우수관(11/13) 사례 카드 1장 — 11/16 삼호 카드 뒤·11/12 문창동 앞(날짜 순).
-// 2026-11-27 46→47: 월평동 월평타운 두 세대 앞·뒤 베란다 우수관 하부 부속 교체(11/26) 사례 카드 1장 — 가장 새 누수 사례라 맨 앞(11/17 새여울 카드 앞).
-//   그보다 새 글인 낭월동 남대전 이편한세상 리모델링(11/27)은 인테리어 사례라 누수 랜딩 카드가 없다.
-// 2026-11-28 47→48: 대표 지시로 그 합친 글을 세대별 두 글(첫 번째·두 번째 세대, 11/26)로 나눴다 — 합친 카드 1장을 빼고 세대별 카드 2장을 맨 앞에
-//   (첫 번째 세대 → 두 번째 세대 → 11/17 새여울). 합친 글의 옛 주소는 새 글로 보내는 작은 쪽(scripts/post-redirects.json)이라 카드가 없다.
-// 2026-11-28 48→50: 대전 중구 오류동 삼성아파트 같은 세대의 두 글 — 냉·온수 배관 전체 교체(11/27, 가장 새 누수 사례라 맨 앞·11/26 월평 첫 번째 세대 앞)와
-//   우수관 1곳 하부 부속 작업(11/25, 11/26 월평 두 번째 세대 뒤·11/17 새여울 앞).
-check((leak.match(/class="case-card registered-case"/g) || []).length === 50,
-  'leak.html 실제 사례·공정 카드가 50개가 아니다');
+// 카드 수 — 2026-11-29 까지는 사례를 올릴 때마다 이 숫자(33→…→50)를 손으로 올렸다(카드가 조용히 사라지거나 겹치는 사고를 잡는 핀).
+// 이제 카드 칸은 생성물이다(scripts/prerender-posts.py 가 scripts/leak-cards.json + data/site.json 으로 그린다). 규칙: 모든 공개 누수 글에
+// 카드 한 장(leak-cards.json noCard 의 옛 글만 뺀다). 그래서 기대 수도 같은 규칙으로 센다 — 빠지거나 겹치면 여기와
+// tests/published-posts.test.cjs(카드 순서·내용)·CI 생성물 비교가 잡는다. 안내 글 카드는 라벨·링크 문구로 안내 글임을 밝힌다(winter-freeze-guide-20261028 검사).
+const leakCardRules = JSON.parse(read('scripts/leak-cards.json'));
+const expectedCards = checks.leakCardPlan(site.insights, leakCardRules);
+const shownCards = [...leak.matchAll(/<article class="case-card registered-case">[\s\S]*?href="posts\/([^"]+)\.html"/g)].map((m) => m[1]);
+check((leak.match(/class="case-card registered-case"/g) || []).length === expectedCards.length && new Set(shownCards).size === shownCards.length,
+  `leak.html 실제 사례·공정 카드가 규칙대로 ${expectedCards.length}장(공개 누수 글 − 카드 없는 옛 글)이 아니거나 겹친다 — python3 scripts/prerender-posts.py`);
 check((leak.match(/assets\/cases\/(?:case-(?:hanbat-drain|blue-floor)|samsung-apartment-drain-(?:before|after-wide)|geumseong-basement-pipe-valve-cover)\.jpg/g) || []).length >= 5,
   'leak.html 사례 카드가 검증한 실제 공정 사진을 사용하지 않는다');
 // 금성백조 사례는 카드에서 글로 이어져야 한다. 사진만 있고 링크가 끊기면

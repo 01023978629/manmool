@@ -68,7 +68,8 @@ jobs:
           python3 scripts/prerender-posts.py
           # 2026-11-25: leak.html 의 누수 후기 칸(leak-reviews 표시 사이)과 area/(대전 구별 현장 기록 쪽)도 생성물이다.
           # area/ 는 새 쪽이 생기면 추적되지 않은 파일로 남으므로 git status 로도 본다.
-          git diff --exit-code -- blog.html posts rss.xml data/leak-case-index.json leak.html area
+          # 2026-11-29: leak.html 의 #cases 카드 칸(scripts/leak-cards.json + site.json)과 sitemap.xml 의 글·목록·구별 쪽 줄도 생성물이다(사례 올리기 가볍게).
+          git diff --exit-code -- blog.html posts rss.xml data/leak-case-index.json leak.html area sitemap.xml
           test -z "$(git status --porcelain -- area posts)"
 
       - name: Verify generated designs are current
@@ -154,20 +155,12 @@ jobs:
           node --test tests/chungmu-cases.test.cjs
           node --test tests/aluminum-screen-case.test.cjs tests/aluminum-screen-case.e2e.cjs
           node --test tests/water-outlet-case.test.cjs tests/water-outlet-case.e2e.cjs
-          node --test tests/recent-cases-20261013.test.cjs tests/recent-cases-20261013.e2e.cjs
-          node --test tests/recent-cases-20261031.test.cjs tests/recent-cases-20261031.e2e.cjs
           node --test tests/winter-freeze-guide-20261028.test.cjs tests/winter-freeze-guide-20261028.e2e.cjs
-          node --test tests/recent-cases-20261103.test.cjs tests/recent-cases-20261103.e2e.cjs
-          node --test tests/recent-cases-20261104.test.cjs tests/recent-cases-20261104.e2e.cjs
-          node --test tests/recent-cases-20261112.test.cjs
-          node --test tests/recent-cases-20261113.test.cjs
-          node --test tests/recent-cases-20261117.test.cjs
-          node --test tests/recent-cases-20261118.test.cjs
-          node --test tests/recent-cases-20261118-taesan.test.cjs
-          node --test tests/recent-cases-20261121.test.cjs
-          node --test tests/recent-cases-20261127.test.cjs
-          node --test tests/recent-cases-20261127-wolpyeong.test.cjs
-          node --test tests/recent-cases-20261128-samsung.test.cjs
+          # 2026-11-29: 묶음별 검사(recent-cases-*.test/e2e 17개)를 규칙 검사 하나·화면 검사 하나로 바꿨다 — 사례를 올려도 이 목록은 그대로다.
+          # 공개 글 장부(tests/fixtures/published-posts.json)·내용 규칙(scripts/lib/case-checks.cjs·scripts/post-rules.json)·생성물 규칙.
+          node --test tests/published-posts.test.cjs
+          node --test tests/case-pages.e2e.cjs
+          node --test scripts/add-case.test.mjs
           node --test tests/case-reader.e2e.cjs
           node --test tests/remaining-cases.test.cjs
           node --test scripts/new-case-post.test.mjs
