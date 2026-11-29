@@ -353,5 +353,81 @@ class PostRedirectTests(unittest.TestCase):
                 PRERENDER.check_post_redirects(table, self.insights)
 
 
+class LeakCardTests(unittest.TestCase):
+    """2026-11-29: leak.html #cases 카드 칸은 생성물(scripts/leak-cards.json + site.json)."""
+
+    def article(self, slug, date, **extra):
+        a = {'slug': slug, 'date': date, 'service': 'leak', 'title': f'{slug} 제목', 'excerpt': '소개 & 설명',
+             'image': f'assets/cases/{slug}-02.jpg', 'imageAlt': '표지 "설명"', 'caseSummary': {'site': 's'},
+             'place': {'name': '대전 중구 시험동 합성아파트'},
+             'body': [{'h': '1. 작업 전', 'p': 'p', 'img': f'assets/cases/{slug}-01.jpg'},
+                      {'h': '2. 작업 뒤 — 1번 사진과 같은 자리', 'p': 'p', 'img': f'assets/cases/{slug}-02.jpg'}]}
+        a.update(extra)
+        return a
+
+    def test_plan_keeps_legacy_order_and_inserts_new_posts_by_date(self):
+        insights = [self.article('new-a', '2026-11-28'), self.article('old-1', '2026-11-27'),
+                    self.article('new-b', '2026-11-26'), self.article('old-2', '2026-11-20'),
+                    self.article('skip', '2026-11-19'), self.article('interior', '2026-11-19', service='interior')]
+        data = {'order': ['old-1', 'old-2', 'gone'], 'noCard': {'skip': '옛 글'}}
+        self.assertEqual([a['slug'] for a in PRERENDER.leak_card_plan(insights, data)], ['new-a', 'old-1', 'new-b', 'old-2'])
+
+    def test_new_card_uses_the_cover_heading_place_and_escapes_text(self):
+        card = PRERENDER.leak_card_html(self.article('new-a', '2026-11-28'))
+        self.assertIn('<figcaption>작업 뒤</figcaption>', card)
+        self.assertIn('<small>대전 중구 시험동 합성아파트 · 2026-11-28 기록</small>', card)
+        self.assertIn('alt="표지 &quot;설명&quot;"', card)
+        self.assertIn('<p>소개 &amp; 설명</p>', card)
+        self.assertIn('>현장 기록 보기<svg', card)
+        self.assertEqual(card.count('href="posts/new-a.html"'), 2)
+        guide = PRERENDER.leak_card_html(self.article('guide', '2026-11-28', caseSummary=None))
+        self.assertIn('누수·배관 안내 글 · 2026-11-28', guide)
+        self.assertNotIn('현장 기록 보기', guide)
+        override = PRERENDER.leak_card_html(self.article('new-a', '2026-11-28'), {'caption': '짧은 말', 'small': '위치 · 2026-11-24·28 촬영'})
+        self.assertIn('<figcaption>짧은 말</figcaption>', override)
+        self.assertIn('<small>위치 · 2026-11-24·28 촬영</small>', override)
+        self.assertEqual(PRERENDER.leak_card_html({}, {'html': ['  <article>', '  </article>']}), '  <article>\n  </article>\n')
+
+
+class SitemapTests(unittest.TestCase):
+    """2026-11-29: sitemap.xml 의 글·목록·구별 쪽 줄은 생성기가 맞춘다(다른 줄은 그대로)."""
+
+    BASE = PRERENDER.BASE
+
+    def block(self, rel, lastmod, priority='0.7'):
+        return PRERENDER.sitemap_block(rel, lastmod, 'monthly', priority)
+
+    def test_updates_lastmods_inserts_new_posts_and_drops_unpublished(self):
+        src = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+               + self.block('privacy.html', '2026-01-01', '0.2') + self.block('blog.html', '2026-11-01', '0.8')
+               + self.block('area/daejeon-jung-gu.html', '2026-11-01', '0.6')
+               + self.block('posts/old-b.html', '2026-11-10') + self.block('posts/retired.html', '2026-11-05')
+               + self.block('posts/old-c.html', '2026-08-09') + '</urlset>\n')
+        insights = [{'slug': 'new-a', 'date': '2026-11-28'}, {'slug': 'old-b', 'date': '2026-11-10', 'updated': '2026-11-25'},
+                    {'slug': 'new-c', 'date': '2026-11-01'}, {'slug': 'old-c', 'date': '2026-07-01'}]
+        area_pages = [('중구', 'daejeon-jung-gu', [insights[1]]), ('서구', 'daejeon-seo-gu', [insights[0]])]
+        out = PRERENDER.update_sitemap(src, insights, area_pages, carded=[insights[1]])
+        locs = [line.strip()[len('<loc>') + len(self.BASE) + 1:-len('</loc>')] for line in out.splitlines() if '<loc>' in line]
+        self.assertEqual(locs, ['privacy.html', 'blog.html', 'area/daejeon-jung-gu.html', 'area/daejeon-seo-gu.html',
+                                'posts/new-a.html', 'posts/old-b.html', 'posts/new-c.html', 'posts/old-c.html'])
+        self.assertIn(f'<loc>{self.BASE}/blog.html</loc>\n    <lastmod>2026-11-28</lastmod>', out)
+        self.assertIn(f'<loc>{self.BASE}/posts/old-b.html</loc>\n    <lastmod>2026-11-25</lastmod>', out)
+        self.assertIn(f'<loc>{self.BASE}/posts/old-c.html</loc>\n    <lastmod>2026-08-09</lastmod>', out)  # 더 늦은 값은 그대로
+        self.assertIn(f'<loc>{self.BASE}/area/daejeon-jung-gu.html</loc>\n    <lastmod>2026-11-25</lastmod>', out)
+        self.assertIn(f'<loc>{self.BASE}/privacy.html</loc>\n    <lastmod>2026-01-01</lastmod>', out)
+        self.assertNotIn('retired', out)
+        self.assertEqual(PRERENDER.update_sitemap(out, insights, area_pages, [insights[1]]), out)  # 다시 돌려도 같다
+
+    def test_current_repository_sitemap_is_already_up_to_date(self):
+        site = __import__('json').loads((ROOT / 'data' / 'site.json').read_text(encoding='utf-8'))
+        insights = sorted([a for a in site['insights'] if a.get('published', True) is not False],
+                          key=lambda a: str(a.get('date') or ''), reverse=True)
+        areas = PRERENDER.load_post_areas()
+        pages = PRERENDER.area_pages_for(insights, areas)
+        carded = PRERENDER.leak_card_plan(insights, PRERENDER.load_leak_cards())
+        src = (ROOT / 'sitemap.xml').read_text(encoding='utf-8')
+        self.assertEqual(PRERENDER.update_sitemap(src, insights, pages, carded), src)
+
+
 if __name__ == '__main__':
     unittest.main()

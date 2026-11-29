@@ -1,48 +1,11 @@
-// 2026-10-13: Owner-approved five photo cases added; recent-cases-20261013 independently pins all previous 60 entries.
-// 2026-09-29: 사진 근거 신규 사례 2건 추가. 기존 52개 원고 객체와 순서는 별도로 보존 대조.
 /* Local read-only checks. Image pixels/redaction and source-document accuracy need separate visual review. */
 const { test } = require('node:test');
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
-const ROOT = path.resolve(__dirname, '..'), SLUG = 'interior-quote-contract-comparison', FEATURED = 'nangwol-namdaejeon-epyeonhan-33py-remodel-20261127', DAY = '2026-09-09', CHECKED = '2026-09-08';
-// 2026-09-25: 대표 요청과 사진별 세대 배정에 따라 삼호 사례를 2건으로 분리. 다른 50개 글 객체·순서는 별도 대조로 보존 확인.
-// 2026-10-01: 같은 현장의 녹물 배출·분배기 설치 사례 2건 추가. 기존 54건은 전용 회귀 검사로 별도 보존.
-// 2026-10-01: 충무로 두 글만 블로그형 원고로 수정. 기존 54개 원고·사진 보존은 chungmu-cases 검사로 유지.
-// 2026-10-01: 승인된 5개 실제 사례의 독자용 설명·상담 안내 개선. 나머지 51건은 case-reader 검사로 별도 보존.
-// 2026-10-02: 승인된 실제 사례 보완·공정 분리. 안내 21건과 기존 사실 보존은 remaining-cases 검사.
-// 2026-10-06: 실제 알루미늄 방충망 사례 1건 추가·최신 대표 카드 반영.
-// 기존 57개 원고 객체·순서 전체는 aluminum-screen-case 검사에서 별도 보존 대조.
-// 2026-10-06: 대표가 신규 방충망 현장을 한가람아파트로 확인해 해당 글의 장소·사진 설명만 정정.
-// 2026-10-06: 옥천 주택 사진 사례 1건을 최신 카드로 추가. 기존 58건 보존은 water-outlet-case 검사.
-// 2026-10-11: 승인된 삼호 하부 연결부 사례 1건 추가. 기존 59건 객체·순서는 origin/main과 별도 대조 완료.
-// 2026-10-31: 10월 사진 사례 10건 추가. 그 전 65건 객체·순서는 recent-cases-20261031 검사가 origin/main 기준으로 따로 고정한다. 최신 대표 카드는 산호 사례.
-// 2026-10-31: 정보글 '11월 동파 예방' 1건 추가(기존 글 수정 없음). 그 전 75건 전체 객체·순서는 winter-freeze-guide-20261028 검사가 따로 고정한다.
-// 2026-11-03: 선비마을 1단지 외벽(옹벽) 미장 보수 사례 1건 추가(기존 글 수정 없음). 그 전 76건 전체 객체·순서는 recent-cases-20261103 검사가 따로 고정한다.
-// 2026-11-04: 목화아파트(10/26)·둔산동 데크(10/21)·아이파크시티(8/30) 사례 3건을 날짜 자리에 추가(기존 글 수정 없음). 그 전 77건 전체 객체·순서는
-// recent-cases-20261104 검사가 따로 고정한다. 세 글 모두 11/3 선비마을보다 오래돼 FEATURED 는 그대로다.
-// 2026-11-12: 삼호아파트·유원아파트(11/10)·열매마을(11/6) 사례 3건을 맨 앞(날짜 순)에 추가(기존 글 수정 없음). 그 전 80건 전체 객체·순서는
-// recent-cases-20261112 검사가 따로 고정한다. 가장 최근 실제 사례가 11/10 삼호아파트라 FEATURED 를 그 글로 바꿨다.
-// 2026-11-13: 문창동 분배기·교촌동 미메이드 온수 배관·탄방동 바닥 미장(11/12) 사례 3건을 맨 앞에 추가(기존 글 수정 없음). 그 전 83건
-// 전체 객체·순서는 recent-cases-20261113 검사가 따로 고정한다. 가장 최근 실제 사례가 11/12 문창동이라 FEATURED 를 그 글로 바꿨다.
-// 2026-11-17: 새여울아파트 양변기 배관 삽입(11/17)·삼호아파트 앞베란다 우수관(11/16)·열매마을 욕조 자리 방수(11/14)·목양마을아파트 세면대 배관(11/10)
-// 사례 4건을 날짜 자리에 추가(기존 글 수정 없음). 그 전 86건 전체 객체·순서는 recent-cases-20261117 검사가 따로 고정한다. 가장 최근 실제 사례가
-// 11/17 새여울아파트라 FEATURED 를 그 글로 바꿨다.
-// 2026-11-18: 충남 공주 공장 컨테이너 옆 판넬 지붕·벽체(11/9, 인테리어) 사례 1건을 날짜 자리에 추가(기존 글 수정 없음). 그 전 90건 전체
-// 객체·순서는 recent-cases-20261118 검사가 따로 고정한다. 11/9 는 11/17 새여울보다 오래돼 FEATURED 는 그대로다.
-// 2026-11-18: 청주 용암동 태산그린아파트 옥상 배수구 2곳·앞베란다 우수관(11/13) 사례 1건을 날짜 자리에 추가(기존 글 수정 없음). 그 전 91건
-// 전체 객체·순서는 recent-cases-20261118-taesan 검사가 따로 고정한다. 11/13 은 11/17 새여울보다 오래돼 FEATURED 는 그대로다.
-// 2026-11-21: 대전 유성구 관평동 하이츠빌아파트 확장부 난방 배관·미장(11/18, 인테리어) 사례 1건을 맨 앞에 추가(기존 글 수정 없음). 그 전 92건
-// 전체 객체·순서는 recent-cases-20261121 검사가 따로 고정한다. 가장 최근 실제 사례가 11/18 하이츠빌아파트라 FEATURED 를 그 글로 바꿨다.
-// 2026-11-25: 최근 사례 5편(11/18 하이츠빌·11/17 새여울·11/16 삼호 앞베란다·11/14 열매마을 욕조 자리·11/13 태산그린)의 글을 보강했다(docs/case-enrich-20261125.md — 소개문·단계 설명·'알아 두면 좋은 점' 한 칸·updated·readMin). 사진·날짜·장소·순서와 나머지 88건은 그대로이고, 이 고정값은 그 5편의 새 글로 다시 계산했다.
-// 2026-11-27: 대전 동구 낭월동 남대전 이편한세상아파트 33평 리모델링(11/27, 인테리어) 사례 1건을 맨 앞에 추가(기존 글 수정 없음). 그 전 93건
-// 전체 객체·순서는 recent-cases-20261127 검사가 따로 고정한다. 가장 최근 실제 사례가 11/27 남대전 이편한세상아파트라 FEATURED 를 그 글로 바꿨다.
-// 2026-11-27: 대전 서구 월평동 월평타운 두 세대 앞·뒤 베란다 우수관 하부 부속 교체(11/26, 누수) 사례 1건을 11/27 남대전 글 바로 뒤(날짜 자리)에 추가(기존 글 수정 없음). 그 전 94건
-// 전체 객체·순서는 recent-cases-20261127-wolpyeong 검사가 따로 고정한다. 11/26 은 11/27 남대전보다 오래돼 FEATURED 는 그대로다.
-// 2026-11-28: 대표 지시로 11/26 월평타운 두 세대 합친 글을 세대별 두 글(첫 번째·두 번째 세대, 같은 날짜 자리)로 나눴다 — 합친 글 1건을 빼고 2건을 넣어 글이 1건 늘었다(다른 글 수정 없음). 그 전 94건 전체 객체·순서는 recent-cases-20261127-wolpyeong 검사가 따로 고정한다.
-// 11/26 글은 11/27 남대전보다 오래돼 FEATURED 는 그대로다.
-// 2026-11-28: 대전 중구 오류동 삼성아파트 같은 세대의 두 사례(11/27 냉·온수 배관 전체 교체·11/25 우수관 1곳 하부 부속 작업)를 날짜 자리에 더해 글이 2건 늘었다(다른 글 수정 없음). 그 전 96건 전체 객체·순서는 recent-cases-20261128-samsung 검사가 따로 고정한다.
-// 2026-11-28(요금 문구): 정보글 'rainy-season-waterproof-check'·'bathroom-waterproof-signs'의 '점검과 방문 실측은 무료이니' 한 문장을 FAQ 정본(1차 방문 실측 무료, 누수탐지는 장비 탐지 착수부터 유료)에 맞춰 조건형으로 고쳤다(PR #231) — 기존 글이 바뀐 것이라 개수는 그대로 두고 해시만 다시 고정.
-// 두 글의 그 문장 말고는 글·순서·사진 어느 것도 바뀌지 않았다(origin/main 9d3cb6c 의 site.json 으로 같은 선택식을 돌려 종전 고정값이 나오는 것을 먼저 확인). 조건 없는 '무료'는 scripts/ensure-fee-honesty.mjs 가 막는다.
-const OLD_COUNT = 97, OLD_HASH = 'e8ce4ee0a8bd8f2fab096e25e8473d0df2479adca64aa736f498d3bdc962a624';
+const ROOT = path.resolve(__dirname, '..'), SLUG = 'interior-quote-contract-comparison', SYNTHETIC_FEATURED = 'synthetic-featured-case', DAY = '2026-09-09', CHECKED = '2026-09-08';
+// 2026-11-29: '나머지 N건 묶음 해시·건수'와 대표 사례 글 이름 고정은 은퇴 — 나머지 글은 장부(tests/fixtures/published-posts.json) 줄과 대조하고,
+// 대표 사례는 prerender-posts.py 와 같은 규칙(scripts/lib/case-checks.cjs featuredSlug)으로 계산한다. 새 사례를 올려도 이 파일은 고치지 않는다.
+const C = require('../scripts/lib/case-checks.cjs');
+const MANIFEST_POSTS = require('./fixtures/published-posts.json').posts.filter(p => !p.retired);
 const IMAGE_PATHS = ['assets/insights/interior-quote-details-ai-redacted.png'];
 const hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#x27;');
@@ -75,15 +38,16 @@ function metadataStrings(bytes) {
 function sensitiveMetadata(bytes) {
   try { return /Exif\x00\x00|GPSLatitude|GPSLongitude|exif:GPS|\b[A-Za-z]:[\\/]|file:\/\/|[\\/]Users[\\/]|[\\/]home[\\/]|\.private[\\/]|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|[+-]?\d{1,3}\.\d{4,}\s*[,/]\s*[+-]?\d{1,3}\.\d{4,}/i.test(metadataStrings(bytes).strings.join('\n')); } catch { return true; }
 }
-function inspect(s, oldHash = OLD_HASH, expectedImages = IMAGE_PATHS, oldCount = OLD_COUNT) {
+function inspect(s, manifestPosts = MANIFEST_POSTS, expectedImages = IMAGE_PATHS) {
   const fail = [], check = (ok, code) => { if (!ok) fail.push(code); }, matches = s.insights.filter(a => a.slug === SLUG), a = matches[0];
   check(matches.length === 1, 'canonical'); if (matches.length !== 1) return fail;
   check(a.date === DAY && a.category === '견적·계약 가이드' && a.service === 'interior' && a.published !== false, 'classification');
   // 2026-10-31: 맨 앞이 사례 요약 없는 정보글일 수 있다(대표 사례 칸에 못 감). 그래서 '맨 앞 글'이 아니라
-  // '맨 앞 실제 사례(caseSummary 있음)'가 FEATURED 인지 본다 — prerender-posts.py 의 대표 사례 규칙과 같다.
-  const firstCase = s.insights.find(x => Object.keys(x.caseSummary || {}).length);
-  check(firstCase?.slug === FEATURED && s.insights.findIndex(x => x.slug === SLUG) > 0, 'order');
-  const old = s.insights.filter(x => x.slug !== SLUG); check(old.length === oldCount && hash(old) === oldHash, 'preservation');
+  // 이 안내 글은 맨 앞에 오지 않고 대표 사례도 아니다(대표 사례 = prerender-posts.py 와 같은 규칙).
+  check(s.insights.findIndex(x => x.slug === SLUG) > 0 && C.featuredSlug(s.insights) !== SLUG, 'order');
+  // 나머지 공개 글은 장부 줄과 문구(entryHash)가 같고 빠진 글이 없다.
+  const old = s.insights.filter(x => x.slug !== SLUG && x.published !== false), lines = manifestPosts.filter(p => p.slug !== SLUG);
+  check(old.length === lines.length && lines.every(p => { const x = old.find(y => y.slug === p.slug); return !!x && hash(x) === p.entryHash; }), 'preservation');
   const body = a.body || [], prose = [a.title, a.excerpt, a.imageAlt, ...body.flatMap(b => [b.h, b.p, b.imgAlt, b.imgCaption])].filter(Boolean).join('\n');
   check(/AI\s*편집/.test(prose), 'ai-disclosure');
   check(/실제\s*시공[^.!?\n]{0,90}(?:아니|아닙)/.test(prose) && /만물[^.!?\n]{0,90}작성[^.!?\n]{0,50}(?:아니|아닙)/.test(prose), 'document-disclaimer');
@@ -106,7 +70,7 @@ function inspect(s, oldHash = OLD_HASH, expectedImages = IMAGE_PATHS, oldCount =
   const cta = s.post.match(/<div class="post-cta">([\s\S]*?)<\/div>/)?.[1] || ''; check(cta.includes('href="../index.html#inquiry"') && !cta.includes('../leak.html'), 'interior-cta');
   const cards = [...s.blog.matchAll(/<a\b[^>]*href="posts\/([^"?#]+)\.html"[^>]*>/g)].map(m => ({ slug: m[1], tag: m[0] }));
   check(cards.filter(c => c.slug === SLUG).length === 1 && cards.some(c => c.slug === SLUG && c.tag.includes('data-group="info"')), 'info-card');
-  check(cards.filter(c => c.tag.includes('insight-featured')).map(c => c.slug).join() === FEATURED, 'featured');
+  check(cards.filter(c => c.tag.includes('insight-featured')).map(c => c.slug).join() === C.featuredSlug(s.insights), 'featured');
   check(!s.index.cases.some(c => c.slug === SLUG), 'leak-index');
   check(s.rss.includes(`/posts/${SLUG}.html`) && s.sitemap.includes(`/posts/${SLUG}.html`), 'discovery');
   return [...new Set(fail)];
@@ -117,12 +81,12 @@ function readActual() {
   return { insights, images: Object.fromEntries(photos.filter(f => fs.existsSync(path.join(ROOT, f))).map(f => [f, fs.readFileSync(path.join(ROOT, f))])), post: read(`posts/${SLUG}.html`), blog: read('blog.html'), rss: read('rss.xml'), sitemap: read('sitemap.xml'), index: JSON.parse(read('data/leak-case-index.json')) };
 }
 function fixture() {
-  const old = Array.from({ length: OLD_COUNT }, (_, i) => (i ? { slug: `synthetic-${i}` } : { slug: FEATURED, caseSummary: { work: 'synthetic-only' } })), image = 'assets/cases/synthetic-guide.jpg';
+  const old = Array.from({ length: 20 }, (_, i) => (i ? { slug: `synthetic-${i}` } : { slug: SYNTHETIC_FEATURED, caseSummary: { work: 'synthetic-only' } })), image = 'assets/cases/synthetic-guide.jpg';
   const a = { slug: SLUG, date: DAY, category: '견적·계약 가이드', service: 'interior', title: '견적서 비교 안내', image, imageAlt: 'AI 편집본', body: [{ h: '안내', p: '실제 시공 후기가 아니며 만물이 작성한 계약서가 아닙니다.\n\nAI 편집 참고 자료입니다. 원본이나 제출용 문서가 아닙니다.' }], sourcesChecked: CHECKED, sources: [{ url: 'https://www.ftc.go.kr/example' }, { url: 'https://www.kca.go.kr/example' }] };
-  return { insights: [old[0], a, ...old.slice(1)], images: { [image]: Buffer.from('synthetic-only') }, post: `<link rel="canonical" href="https://01023978629.github.io/manmool/posts/${SLUG}.html">${a.title} AI 편집 <img src="../${image}"><div class="post-cta"><a href="../index.html#inquiry"></a></div>${a.sources.map(x => `<a href="${x.url}"></a>`).join('')}`, blog: `<a class="insight-featured" href="posts/${FEATURED}.html"></a><a href="posts/${SLUG}.html" data-group="info"></a>`, index: { cases: [] }, rss: `/posts/${SLUG}.html`, sitemap: `/posts/${SLUG}.html`, oldHash: hash(old), expectedImages: [image] };
+  return { insights: [old[0], a, ...old.slice(1)], images: { [image]: Buffer.from('synthetic-only') }, post: `<link rel="canonical" href="https://01023978629.github.io/manmool/posts/${SLUG}.html">${a.title} AI 편집 <img src="../${image}"><div class="post-cta"><a href="../index.html#inquiry"></a></div>${a.sources.map(x => `<a href="${x.url}"></a>`).join('')}`, blog: `<a class="insight-featured" href="posts/${SYNTHETIC_FEATURED}.html"></a><a href="posts/${SLUG}.html" data-group="info"></a>`, index: { cases: [] }, rss: `/posts/${SLUG}.html`, sitemap: `/posts/${SLUG}.html`, manifestPosts: old.map(x => ({ slug: x.slug, entryHash: hash(x) })), expectedImages: [image] };
 }
-test('공개 안내 글·나머지 82건 보존·AI 고지·연계', () => assert.deepEqual(inspect(readActual()), []));
-test('합성 fixture 정상 계약', () => { const s = fixture(); assert.deepEqual(inspect(s, s.oldHash, s.expectedImages), []); });
+test('공개 안내 글·나머지 글 장부 대조·AI 고지·연계', () => assert.deepEqual(inspect(readActual()), []));
+test('합성 fixture 정상 계약', () => { const s = fixture(); assert.deepEqual(inspect(s, s.manifestPosts, s.expectedImages), []); });
 test('합성 PNG: C2PA 보존, eXIf·GPS 차단', () => {
   const box = (type, b) => { const n = Buffer.alloc(4); n.writeUInt32BE(b.length + 8); return Buffer.concat([n, Buffer.from(type), b]); };
   const png = (type, text = 'x:xmpmeta', major = 3) => { const raw = Buffer.from(text), cbor = Buffer.concat([Buffer.from([(major << 5) | 24, raw.length]), raw]), b = box('jumb', box('cbor', cbor)), n = Buffer.alloc(4); n.writeUInt32BE(b.length); return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), n, Buffer.from(type), b, Buffer.alloc(4)]); };
@@ -142,9 +106,11 @@ test('합성 변이: 민감정보·AI고지·원문 보존·분류·이미지', 
     ['image-metadata', s => { s.images[s.expectedImages[0]] = Buffer.from('Exif\0\0'); }],
     ['unsupported-claim', s => { s.insights[1].body[0].p += '\n\n실제 시공 후기입니다.'; }],
     ['order', s => { s.insights.unshift(s.insights.splice(1, 1)[0]); }],
-    ['order', s => { s.insights.unshift({ slug: 'synthetic-newer-case', caseSummary: { work: 'synthetic-only' } }); }],
+    // 더 새 실제 사례가 생겼는데 목록의 대표 칸을 다시 만들지 않았다(2026-11-29 전에는 대표 글 이름 고정이 'order' 로 잡았다).
+    ['featured', s => { s.insights.unshift({ slug: 'synthetic-newer-case', caseSummary: { work: 'synthetic-only' } }); }],
+    ['featured', s => { s.blog = s.blog.replace(`posts/${SYNTHETIC_FEATURED}.html"></a>`, `posts/${SLUG}.html"></a>`).replace('class="insight-featured"', 'class="insight-featured"'); }],
   ];
-  for (const [expected, change] of cases) { const s = fixture(); change(s); assert.ok(inspect(s, s.oldHash, s.expectedImages).includes(expected), expected); }
+  for (const [expected, change] of cases) { const s = fixture(); change(s); assert.ok(inspect(s, s.manifestPosts, s.expectedImages).includes(expected), expected); }
 });
 
 function inspectSamhoHomes(insights) {

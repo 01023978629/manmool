@@ -9,6 +9,9 @@ const site=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../data/site.json'
 const published=site.insights.filter(a=>a.published!==false);
 const group=a=>a.service==='leak'||(!a.service&&['방수·설비','누수탐지·수리'].includes(a.category))?'leak':/견적|계약|보증|관리|브랜드|가이드/.test(a.category||'')?'info':'interior';
 const expected=['leak','interior','info'].map(g=>published.filter(a=>group(a)===g).length+'편');
+// 2026-11-29: 검색 결과는 js/blog.js 와 같은 규칙으로 계산한다(제목·소개·분류·사례 요약, NFKC·소문자·띄어쓰기 없앰) — 같은 단지 사례가 더 올라와도 고치지 않는다.
+const searchHits=(q,g)=>{const n=v=>String(v||'').normalize('NFKC').toLocaleLowerCase('ko-KR');const terms=n(q).split(/\s+/).filter(Boolean);
+  return published.filter(a=>!g||group(a)===g).filter(a=>{const t=n([a.title,a.excerpt,a.category,...['site','issue','work','result'].map(k=>(a.caseSummary||{})[k])].map(v=>String(v||'')).join(' ')).replace(/\s/g,'');return terms.every(x=>t.includes(x));}).map(a=>'posts/'+a.slug+'.html');};
 const MIME={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp'};
 let server,browser,origin;
 before(async()=>{
@@ -73,14 +76,12 @@ for(const mode of ['static','no-js','recovery'])test(`${mode}: 전체 편수·�
     assert.deepEqual((await page.locator('.case-archive-summary dd').allInnerTexts()).map(compact),expected,'전체 공개 편수는 검색 결과 건수와 분리');
     await page.locator('#caseSearch').fill('열매');
     // 2026-10-13: the approved coating record is distinct from waterproofing and extension screed.
-    // 2026-11-17: the 11/14 bathtub-area waterproofing + floor screed case (interior, recent-cases-20261117) adds a fourth match.
+    // 2026-11-17: the 11/14 bathtub-area case added a fourth match — 2026-11-29: 건수는 계산한다(열매마을 기록이 더 올라와도 고치지 않는다).
     const links=await page.locator('#blogRoot a[data-group]:visible').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
-    assert.deepEqual(links.sort(),[
-      'posts/yeolmae-bathroom-waterproof-coating-20260821.html',
-      'posts/yeolmae-bathtub-area-waterproof-floor-screed-20261114.html',
-      'posts/yeolmae-extension-floor-screed.html',
-      'posts/yeolmae-waterproof-screed.html'
-    ].sort());
+    const yeolmae=searchHits('열매','interior');  // 위에서 인테리어 필터를 누른 뒤 찾는다
+    assert.ok(['posts/yeolmae-bathroom-waterproof-coating-20260821.html','posts/yeolmae-bathtub-area-waterproof-floor-screed-20261114.html',
+      'posts/yeolmae-extension-floor-screed.html','posts/yeolmae-waterproof-screed.html'].every(h=>yeolmae.includes(h)));
+    assert.deepEqual(links.sort(),yeolmae.sort());
   }
 });
 test('참고 이미지 표시는 JS 없이도 보이고 새 링크는 키보드 포커스가 선명하다',async t=>{

@@ -8,9 +8,11 @@
 만들어 그 문제를 해소한다.
 2026-11-25: leak.html 의 누수 후기 칸(leak-reviews 표시 사이)도 site.json reviews 로 그린다.
 2026-11-28: 공개한 뒤 내린 글의 옛 주소는 scripts/post-redirects.json 대로 새 글로 보내는 작은 쪽(noindex)으로 남긴다.
+2026-11-29: leak.html 의 #cases 카드 칸(scripts/leak-cards.json + site.json)과 sitemap.xml 의 글·목록·구별 쪽 줄도
+맞춘다 — 사례를 올릴 때 손으로 고치는 생성물이 없게(scripts/add-case.mjs 가 이 스크립트를 부른다).
 
 사용: data/site.json의 insights·reviews를 수정할 때마다 실행 후 posts/·rss.xml·
-data/leak-case-index.json·leak.html을 함께 커밋한다.
+data/leak-case-index.json·leak.html·area/·sitemap.xml을 함께 커밋한다.
   python3 scripts/prerender-posts.py
 """
 import html
@@ -1107,6 +1109,212 @@ def write_leak_reviews(reviews):
     return True
 
 
+# ---------------------------------------------------------------------------
+# 누수 쪽(leak.html #cases '실제 현장 기록') 카드 — 2026-11-29 부터 생성물
+#
+# 예전에는 사례를 올릴 때마다 카드를 손으로 한 장 넣고 ensure-promo-pages 의 카드 수 핀을 올렸다. 이제 정본은
+# scripts/leak-cards.json(옛 카드 순서·카드 없는 옛 글·글별 칸) + data/site.json 이고, 이 함수가 카드 칸을 다시 그린다.
+# 규칙: 모든 공개 누수 글에 카드 한 장(noCard 의 옛 글만 뺀다). order 의 옛 카드는 그 순서 그대로, 그 밖의 글은
+# 목록 순서(날짜 내림차순)로 하나씩 '이 날짜보다 오래된 첫 카드 앞'에 끼운다 — scripts/lib/case-checks.cjs leakCardPlan 과 같다.
+# 새 카드의 짧은 말(caption)은 표지 사진 문단 제목, 위치 줄(small)은 '장소 · 날짜 기록'(안내 글은 '누수·배관 안내 글 · 날짜').
+# ---------------------------------------------------------------------------
+LEAK_CARDS_PATH = os.path.join(ROOT, 'scripts', 'leak-cards.json')
+LEAK_CARD_BUTTON_CASE = '현장 기록 보기'
+LEAK_CARD_BUTTON_GUIDE = '안내 글 읽기'
+LEAK_CARD_ARROW = ('<svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m7.5 4.5 5 5.5-5 5.5" '
+                   'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+SIZES_LEAK_CARD = '(max-width: 720px) 94vw, 300px'
+LEAK_CASES_SECTION = '<section class="section cases-section" id="cases">'
+LEAK_CASES_GRID = '<div class="case-grid">\n'
+LEAK_CASES_GRID_END = '    </div>\n    <div class="case-actions">'
+
+
+def load_leak_cards(path=LEAK_CARDS_PATH):
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def leak_card_plan(insights, data):
+    """카드를 붙일 글 목록(순서대로). insights 는 생성기 목록 순서(공개 글·날짜 내림차순)."""
+    by_slug = {a['slug']: a for a in insights}
+    no_card = data.get('noCard') or {}
+    plan = [by_slug[s] for s in (data.get('order') or []) if s in by_slug and article_service(by_slug[s]) == 'leak']
+    legacy = {a['slug'] for a in plan}
+    for a in insights:
+        if article_service(a) != 'leak' or a['slug'] in legacy or a['slug'] in no_card:
+            continue
+        at = next((i for i, x in enumerate(plan) if str(x.get('date') or '') < str(a.get('date') or '')), len(plan))
+        plan.insert(at, a)
+    return plan
+
+
+def leak_card_defaults(a):
+    """새 카드의 기본 칸 — 지어내지 않고 글에 있는 말만 쓴다."""
+    cover = next((s for s in (a.get('body') or []) if s.get('img') and s.get('img') == a.get('image')), None)
+    head = re.sub(r'^\d+\.\s*', '', str((cover or {}).get('h') or '')).split(' — ')[0].strip()
+    caption = head or str(a.get('imageAlt') or '').split(' — ')[0].strip() or str(a.get('title') or '')
+    place = str((a.get('place') or {}).get('name') or '').strip()
+    if a.get('caseSummary'):
+        return {'caption': caption, 'small': f"{place or '실제 현장'} · {a.get('date')} 기록", 'button': LEAK_CARD_BUTTON_CASE}
+    return {'caption': caption, 'small': f"누수·배관 안내 글 · {a.get('date')}", 'button': LEAK_CARD_BUTTON_GUIDE}
+
+
+def leak_card_html(a, fields=None):
+    """카드 한 장. fields = scripts/leak-cards.json cards[slug] — html 이면 그 줄 그대로(옛 카드), 아니면 틀에 칸을 채운다."""
+    fields = fields or {}
+    if fields.get('html'):
+        return '\n'.join(fields['html']) + '\n'
+    f = leak_card_defaults(a)
+    f.update({k: fields[k] for k in ('caption', 'small', 'button') if fields.get(k)})
+    img = str(a.get('image') or '')
+    m = CASE_RE.match(img)
+    srcset = (f' srcset="assets/cases/resized/{m.group(1)}-480w.jpg 480w, assets/cases/resized/{m.group(1)}-960w.jpg 960w"'
+              f' sizes="{SIZES_LEAK_CARD}"') if m else ''
+    size = image_dimensions(img)
+    dims = f' width="{size[0]}" height="{size[1]}"' if size else ''
+    slug = esc(a['slug'])
+    label = '사례 읽기' if a.get('caseSummary') else '안내 글 읽기'
+    return (
+        '          <article class="case-card registered-case">\n'
+        f'            <a class="case-photo-pair" href="posts/{slug}.html" aria-label="{esc(a.get("title"))} {label}">\n'
+        f'              <figure><img src="{esc(img)}"{srcset}{dims} loading="lazy" decoding="async" alt="{esc(a.get("imageAlt") or a.get("title"))}" />'
+        f'<figcaption>{esc(f["caption"])}</figcaption></figure>\n'
+        '            </a>\n'
+        '            <div class="case-copy">\n'
+        f'              <small>{esc(f["small"])}</small>\n'
+        f'              <h3>{esc(a.get("title"))}</h3>\n'
+        f'              <p>{esc(a.get("excerpt"))}</p>\n'
+        f'              <a class="text-button" href="posts/{slug}.html">{esc(f["button"])}{LEAK_CARD_ARROW}</a>\n'
+        '            </div>\n'
+        '          </article>\n')
+
+
+def write_leak_cards(insights):
+    """leak.html #cases 카드 칸을 다시 그린다. 카드를 붙인 글 목록을 돌려준다(누수 쪽 sitemap lastmod 에 쓴다)."""
+    data = load_leak_cards()
+    plan = leak_card_plan(insights, data)
+    cards = data.get('cards') or {}
+    path = os.path.join(ROOT, 'leak.html')
+    with open(path, encoding='utf-8') as f:
+        src = f.read()
+    section = src.find(LEAK_CASES_SECTION)
+    grid = src.find(LEAK_CASES_GRID, section)
+    end = src.find(LEAK_CASES_GRID_END, grid)
+    if section < 0 or grid < 0 or end < 0:
+        print('건너뜀: leak.html 에서 #cases 카드 칸을 찾지 못했습니다')
+        return plan
+    grid += len(LEAK_CASES_GRID)
+    markup = ''.join(leak_card_html(a, cards.get(a['slug'])) for a in plan)
+    new = src[:grid] + markup + src[end:]
+    if new == src:
+        print('leak.html 카드 칸 변경 없음(%d장)' % len(plan))
+        return plan
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(new)
+    print('생성: leak.html 카드 칸(%d장)' % len(plan))
+    return plan
+
+
+# ---------------------------------------------------------------------------
+# sitemap.xml — 2026-11-29 부터 이 함수가 글·목록·구별 쪽 줄을 맞춘다(그 밖의 줄은 손대지 않는다)
+#   blog.html lastmod = 공개 글의 최신 수정일(없으면 작업일), leak.html = 누수 쪽 카드 글의 최신 수정일,
+#   area/<구>.html = 그 구 사례의 최신 수정일, posts/<slug>.html = 수정일(없으면 작업일) — 지금 값이 더 늦으면 그대로 둔다(옛 글 몇 편은
+#   사이트 전체 손질 날짜가 적혀 있다). 공개 글이 아닌 posts/ 줄은 뺀다. 새 글 줄은 목록 순서로 다음 글 줄 바로 앞에 넣는다.
+#   새 구별 쪽 줄은 구 순서대로 구별 쪽 줄들 사이(없으면 blog.html 줄 뒤)에 넣는다.
+# ---------------------------------------------------------------------------
+SITEMAP_URL_BLOCK = re.compile(r'  <url>\n(?:    [^\n]*\n)*?  </url>\n')
+
+
+def sitemap_block(rel, lastmod, changefreq, priority):
+    return (f'  <url>\n    <loc>{BASE}/{rel}</loc>\n    <lastmod>{lastmod}</lastmod>\n'
+            f'    <changefreq>{changefreq}</changefreq>\n    <priority>{priority}</priority>\n  </url>\n')
+
+
+def update_sitemap(src, insights, area_pages, carded):
+    """sitemap.xml 글자를 받아 새 글자를 돌려준다(쓰지 않는다 — 시험하기 쉽게)."""
+    first = src.find('  <url>\n')
+    tail = src.rfind('</urlset>')
+    if first < 0 or tail < 0:
+        return src
+    blocks = SITEMAP_URL_BLOCK.findall(src, first, tail)
+    if src[:first] + ''.join(blocks) + src[tail:] != src:
+        print('건너뜀: sitemap.xml 의 <url> 줄 꼴이 예상과 다릅니다')
+        return src
+    rel_of = lambda block: (re.search(r'<loc>' + re.escape(BASE) + r'/([^<]*)</loc>', block) or [None, None])[1]
+
+    def set_lastmod(block, day, keep_later=False):
+        old = (re.search(r'<lastmod>([^<]*)</lastmod>', block) or [None, ''])[1]
+        if not day or (keep_later and re.match(r'^\d{4}-\d{2}-\d{2}$', old) and old > day):
+            return block
+        return re.sub(r'<lastmod>[^<]*</lastmod>', f'<lastmod>{day}</lastmod>', block, count=1)
+
+    published = {a['slug']: a for a in insights}
+    area_days = {f'area/{slug}.html': area_lastmod(items) for _, slug, items in area_pages}
+    page_days = {'blog.html': latest_article_date(insights), 'leak.html': latest_article_date(carded)}
+    out = []
+    for block in blocks:
+        rel = rel_of(block)
+        if rel in page_days:
+            block = set_lastmod(block, page_days[rel])
+        elif rel in area_days:
+            block = set_lastmod(block, area_days[rel])
+        elif rel and rel.startswith('posts/') and rel.endswith('.html'):
+            a = published.get(rel[len('posts/'):-len('.html')])
+            if not a:
+                continue
+            block = set_lastmod(block, str(a.get('updated') or a.get('date') or ''), keep_later=True)
+        out.append(block)
+    # 새 글 — 목록 순서로 다음 글 줄 바로 앞(다음 글이 없으면 마지막 글 줄 뒤)
+    for k, a in enumerate(insights):
+        rel = f"posts/{a['slug']}.html"
+        if any(rel_of(b) == rel for b in out):
+            continue
+        new_block = sitemap_block(rel, str(a.get('updated') or a.get('date')), 'monthly', '0.7')
+        at = None
+        for later in insights[k + 1:]:
+            hit = next((i for i, b in enumerate(out) if rel_of(b) == f"posts/{later['slug']}.html"), None)
+            if hit is not None:
+                at = hit
+                break
+        if at is None:
+            post_rows = [i for i, b in enumerate(out) if (rel_of(b) or '').startswith('posts/')]
+            at = post_rows[-1] + 1 if post_rows else len(out)
+        out.insert(at, new_block)
+    # 새 구별 쪽 — 구 순서(AREA_GU)대로 구별 쪽 줄들 사이, 구별 쪽 줄이 없으면 blog.html 줄 뒤
+    gu_rank = {'daejeon-' + key: i for i, (_, key) in enumerate(AREA_GU)}
+
+    def area_slug(block):
+        rel = rel_of(block) or ''
+        return rel[len('area/'):-len('.html')] if rel.startswith('area/') and rel.endswith('.html') else None
+    for _, slug, items in area_pages:
+        if any(area_slug(b) == slug for b in out):
+            continue
+        later = [i for i, b in enumerate(out) if area_slug(b) in gu_rank and gu_rank[area_slug(b)] > gu_rank[slug]]
+        areas = [i for i, b in enumerate(out) if area_slug(b)]
+        blog = next((i for i, b in enumerate(out) if rel_of(b) == 'blog.html'), len(out) - 1)
+        at = later[0] if later else (areas[-1] + 1 if areas else blog + 1)
+        out.insert(at, sitemap_block(f'area/{slug}.html', area_lastmod(items), 'monthly', '0.6'))
+    return src[:first] + ''.join(out) + src[tail:]
+
+
+def write_sitemap(insights, area_pages, carded):
+    path = os.path.join(ROOT, 'sitemap.xml')
+    with open(path, encoding='utf-8') as f:
+        src = f.read()
+    new = update_sitemap(src, insights, area_pages, carded)
+    if new == src:
+        print('sitemap.xml 변경 없음')
+        return False
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(new)
+    print('생성: sitemap.xml(글·목록·구별 쪽 줄)')
+    return True
+
+
 def write_leak_case_index(insights):
     """누수 접수 폼이 500KB가 넘는 site.json 전체를 받지 않도록
     공개 누수 사례의 식별자와 제목만 따로 제공한다.
@@ -1177,7 +1385,9 @@ def main():
     write_rss(insights)
     write_leak_case_index(insights)
     write_leak_reviews(reviews)
+    carded = write_leak_cards(insights)
     write_area_pages(area_pages, areas)
+    write_sitemap(insights, area_pages, carded)
     print(f'완료 · {len(insights)}건')
 
 

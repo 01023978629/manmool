@@ -439,7 +439,7 @@ test('ensure-e2e-offline: 저장소는 통과하고, 보호를 하나씩 깨면 
     ['route.continue 재등장', 'tests/service-design.e2e.cjs', (s) => s.replace('return route.fallback();', 'return route.continue();'), /service-design\.e2e\.cjs:\d+: route\.continue\(\)/],
     // 2026-11-19 리뷰: 예전 주석 제거는 glob 문자열('**/*') 안의 '/*' 를 주석 시작으로 읽어 이런 자리를 통째로 지웠다.
     ['glob 문자열 줄의 route.continue', 'tests/aluminum-screen-case.e2e.cjs', (s) => s.replace("=== 'GET' ? route.fallback() : route.abort());", "=== 'GET' ? route.continue() : route.abort());"), /aluminum-screen-case\.e2e\.cjs:\d+: route\.continue\(\)/],
-    ['glob 문자열 뒤의 page.request.post', 'tests/recent-cases-20261013.e2e.cjs', (s) => s.replace(/(await context\.route\('\*\*\/\*'[^\n]*\n)/, '$1    await page.request.post(`${origin}/x`);\n'), /recent-cases-20261013\.e2e\.cjs:\d+: 브라우저 밖 요청/],
+    ['glob 문자열 뒤의 page.request.post', 'tests/case-pages.e2e.cjs', (s) => s.replace(/(await context\.route\('\*\*\/\*'[^\n]*\n)/, '$1    await page.request.post(`${origin}/x`);\n'), /case-pages\.e2e\.cjs:\d+: 브라우저 밖 요청/],
     ['route.fetch 로 실서버', 'tests/inquiry-phone.e2e.cjs', (s) => s.replace("await page.route('https://api.web3forms.com/**', (route) =>", "await page.route('https://script.google.com/**', async (route) => route.fulfill({ response: await route.fetch() }));\n  await page.route('https://api.web3forms.com/**', (route) =>"), /inquiry-phone\.e2e\.cjs:\d+: 브라우저 밖 요청/],
     ['context.request.get', 'tests/leak-kakao.e2e.cjs', (s) => s.replace('return { ctx, page };', 'await ctx.request.get(`${origin}/`);\n  return { ctx, page };'), /leak-kakao\.e2e\.cjs:\d+: 브라우저 밖 요청/],
     ['닫히지 않은 블록 주석', 'tests/hero-kakao.e2e.cjs', (s) => `${s}\n/* 닫지 않은 주석\n`, /hero-kakao\.e2e\.cjs: 주석·리터럴을 끝까지 읽지 못했습니다/],

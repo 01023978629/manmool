@@ -9,6 +9,16 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../_site');
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
+// 2026-11-29: 찾기 결과 건수는 js/page-recovery.js 와 같은 규칙(목록 카드 data-search, NFKC·소문자·띄어쓰기 없앰, 모든 낱말 포함, 처음 6건)으로 계산한다.
+const recoveryPublished = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/site.json'), 'utf8')).insights.filter(a => a.published !== false);
+const recoveryGroup = a => (Object.hasOwn(a, 'service') ? a.service === 'leak' : ['방수·설비', '누수탐지·수리'].includes(a.category)) ? 'leak'
+  : /견적|계약|보증|관리|브랜드|가이드/.test(a.category || '') ? 'info' : 'interior';
+function recoveryHits(query, group = 'all') {
+  const n = v => String(v || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const terms = query.trim().normalize('NFKC').split(/\s+/).filter(Boolean).map(n);
+  return recoveryPublished.filter(a => (group === 'all' || recoveryGroup(a) === group)
+    && terms.every(t => n([a.title, a.excerpt, a.category, ...['site', 'issue', 'work', 'result'].map(k => (a.caseSummary || {})[k])].map(v => String(v || '')).join(' ')).includes(t)));
+}
 let server, browser, origin;
 before(async () => {
   assert.ok(fs.existsSync(path.join(ROOT, '404.html')), 'Build the Pages artifact first');
@@ -96,15 +106,18 @@ test('단지명·띄어쓰기·분야로 찾고 검색어를 URL·저장소·요
   const query = page.locator('#recovery-query');
   const start = requests.length;
   await query.fill('평화로운 아파트');
-  assert.equal(await page.locator('#recovery-results a').count(), 1);
-  assert.match(await page.locator('#recovery-results a').getAttribute('href'), /pyeonghaneul-apartment-leak-repair-20260909\.html$/);
+  const peace = recoveryHits('평화로운 아파트');
+  assert.ok(peace.some(a => a.slug === 'pyeonghaneul-apartment-leak-repair-20260909'));
+  assert.equal(await page.locator('#recovery-results a').count(), Math.min(6, peace.length));
+  assert.ok((await page.locator('#recovery-results a').evaluateAll(links => links.map(link => link.getAttribute('href')))).some(href => /pyeonghaneul-apartment-leak-repair-20260909\.html$/.test(href)));
   await page.locator('[data-group="interior"]').click();
-  assert.ok(await page.locator('#recovery-empty').isVisible());
+  if (!recoveryHits('평화로운 아파트', 'interior').length) assert.ok(await page.locator('#recovery-empty').isVisible());
   await page.locator('#recovery-reset').click();
   assert.equal(await query.inputValue(), '');
   assert.equal(await page.locator('[data-group="all"]').getAttribute('aria-pressed'), 'true');
   await query.fill('선비마을 ３단지');
-  assert.equal(await page.locator('#recovery-results a').count(), 1);
+  assert.equal(await page.locator('#recovery-results a').count(), Math.min(6, recoveryHits('선비마을 ３단지').length));
+  assert.ok(recoveryHits('선비마을 ３단지').length >= 1);
   const payload = '<img src=x onerror=window.recoveryXss=1>';
   await query.fill(payload);
   await query.press('Enter');
