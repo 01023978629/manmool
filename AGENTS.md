@@ -4,6 +4,25 @@
 > 2026-09-06 확인: 공개 배포는 `scripts/build-pages-artifact.mjs`가 만든 `_site` 허용목록을 사용한다.
 > 아래 2026-08-10 상태·커밋·검사 개수는 과거 기록이다. 작업 전 최신 `origin/main`과 배포 결과를 확인한다.
 
+## 2026-11-30 신뢰·정합성 정리 (대표 승인, `claude/site-trust-cleanup`)
+
+공개 사이트가 실제로 하지 않는 일을 약속하던 문구·화면을 실제 운영에 맞췄다. **병합하면 바로 공개된다.**
+
+- **고객 전용 링크는 운영하지 않는다.** 실제 통로: 진행 사진·소식은 카카오톡 공유, A/S 는 홈페이지 상담(유형 'A/S·하자 (시공했던 집)')·전화·문자(010-2397-8629)·카카오 채널.
+  `data/site.json` FAQ 5개(공사 기간·대금·하자 보증·추가 공사·시공 사진)에서 '고객 전용 링크'·'보증서 자동 발급'·'사진 자동 저장' 을 빼고(법정 보증기간 등 나머지 사실은 그대로)
+  `sync-faq-jsonld.py` 로 `index.html` FAQ 구조화 데이터를 다시 만들었다. 손으로 옮겨 둔 `leak.html` FAQ 03·`bathroom-check.html` 보증 줄도 같은 말로.
+  정보글 `warranty-5-checks` body[3] 한 문장도 고쳐 `add-case.mjs --rehash`(장부 `edited`)·`remaining-cases` protectedSlugs 해시 재고정(origin/main 의 종전값 먼저 확인).
+- **데모 화면을 공개 산출물에서 뺐다** — `mypage.html`·`field.html`·`as.html`·`js/{mypage,field,as,project-state}.js`·`data/project.json` 은 `pages-artifact-policy.mjs` 의
+  `LOCAL_ONLY_*`(새 `LOCAL_ONLY_DATA_FILES` — `data/` 도 js/ 처럼 공개 아니면 로컬 전용) — 파일은 저장소에 남고 로컬에서 연다. 홈 하단 '고객 전용 조회' 링크와 robots.txt 의 세 이름을 지웠고,
+  `ensure-project-complete.mjs` ⑧ 이 다시 공개되거나 robots·홈이 그 이름을 알리지 않는지 본다. `js/hj-link.js`(index)·`css/app.css`(review)는 다른 공개 화면이 써서 공개 그대로.
+- **누수 탐지비 한 가지 말**: '40만~83만원(부가세 별도) · 착수 전 금액 확정 · 누수 위치를 특정하지 못하면 탐지비를 받지 않음'. site.json FAQ 두 곳의 '기본 40만원' 을 범위로,
+  `leak.html` FAQ 04 에 범위를 더했다(FAQ 정본 문장 앞부분은 그대로 — `ensure-fee-honesty` FAQ_CANON). 중간 단계 금액은 여전히 leak.html 에 없다.
+- `data/config.json` 의 `demoMode`·`_demoMode_help` 삭제(읽는 코드 0곳) — README·integrations 문서·config.example 도 맞춤. `.claude/`·`.codex/` 에이전트 문서의 demoMode 언급은 이번에 손대지 않았다.
+- `js/design-bom.js` PRICE_BASIS '2026.07 기준 참고가(실측 후 확정) · 부가세 포함 · 철거·폐기 별도' — 단가를 다시 계산하지 않았으므로 지역('수도권')을 뺐다. index 의 스크립트 `?v=20261130-basis1`.
+- 쓰는 곳 없는 합친 글 사진 27개(`assets/cases/wolpyeong-veranda-rain-pipe-20261126-*` 원본 9·축소본 18) `git rm` — 참조 0곳·세대별 두 글 사진과 바이트 같음 확인.
+- 장부 `siteRestHash` 를 새 값으로(FAQ 를 고쳐 insights 밖 데이터가 바뀜 — `published-posts.test` 가 알려 준 값). 남은 것: `contract-backend/src/server.mjs` 계약 요약 특약
+  '공사 진행 사진은 고객 전용 링크로 공유한다' 는 별도 배포라 이번 범위 밖(대표 확인 대기).
+
 ## 사례 올리기(가벼운 방법) — 2026-11-29 부터
 
 대표가 승인한 사례 초안(`…\만물\사례 작성\<YYYY-MM-DD_현장_공정>\web\insights-entry.json` — `published:false` + `web\assets\cases\*.jpg`)을 올릴 때는 **명령 하나**다.
@@ -96,6 +115,7 @@ PR #247(월평 세대 나누기) 머리 `82dc5c1` 위에서 만들었다 — #24
   글을 내릴 때 site.json 에서 빼고 이 표에 옛 주소를 적으면 된다. 표에 없는 옛 쪽은 예전처럼 지워진다.
 - 날짜 자리(11/27 남대전 뒤, 첫 번째 → 두 번째, 11/18 하이츠빌 앞) — FEATURED·blog `lastmod`(2026-11-27)·leak `lastmod`(2026-11-26) 그대로. 누수 카드 47→48(합친 1장 → 2장, 맨 앞).
 - 합친 글 사진(`assets/cases/wolpyeong-veranda-rain-pipe-20261126-*`)은 쓰는 곳이 없지만 검사가 요구하지 않아 남겼다.
+  → 2026-11-30 대표 승인으로 원본 9장·축소본 18장을 지웠다(참조 0곳, 세대별 두 글의 사진과 바이트 같음 — git 이력에는 남음).
 
 ### 2026-11-28 사례 글 끝 '관련 검색어'·네이버 블로그 링크(37편) (PR #242 — 11/22 초안을 main `9d3cb6c` 위에 다시 만듦)
 

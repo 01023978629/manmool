@@ -222,8 +222,12 @@ test('poster가 소스와 산출물 양쪽에서 빠져도 남은 공개 사례 
 
 // 2026-11-19: admin.html·case-new.html 은 로그인 없이 공개 주소에서 열리던 내부 화면이라 공개 산출물에서 뺐다.
 // 파일은 저장소에 남고(로컬에서 연다), 산출물·허용목록에는 다시 들어갈 수 없다.
-test('로컬 전용 내부 화면(admin·case-new)은 저장소에 있어도 허용목록·산출물에 없다', () => {
-  const localOnly = ['admin.html', 'case-new.html', 'js/admin.js', 'js/case-new.js', 'js/case-store.js', 'js/content-editor.js', 'css/admin.css', 'css/case-new.css'];
+// 2026-11-30(대표 승인): 고객 전용 조회·현장관리·A/S 데모(mypage·field·as)와 그 데이터 data/project.json 도 로컬 전용 — 고객 전용 링크는 실제로 운영하지 않는다.
+test('로컬 전용 내부 화면(admin·case-new·mypage·field·as)은 저장소에 있어도 허용목록·산출물에 없다', () => {
+  const localOnly = [
+    'admin.html', 'case-new.html', 'js/admin.js', 'js/case-new.js', 'js/case-store.js', 'js/content-editor.js', 'css/admin.css', 'css/case-new.css',
+    'mypage.html', 'field.html', 'as.html', 'js/mypage.js', 'js/field.js', 'js/as.js', 'js/project-state.js', 'data/project.json',
+  ];
   assert.deepEqual([...policy.LOCAL_ONLY_FILES].sort(), [...localOnly].sort());
   for (const relative of localOnly) assert.equal(fs.existsSync(path.join(ROOT, ...relative.split('/'))), true, `저장소에서 지워졌다: ${relative}`);
   const expected = new Set(policy.expectedPublicFiles(ROOT).map(({ relative }) => relative));
@@ -237,11 +241,23 @@ test('로컬 전용 내부 화면(admin·case-new)은 저장소에 있어도 허
     assert.deepEqual(verifyPagesArtifact(tempRoot, artifactRoot), []);
     // 누가 산출물에 직접 넣으면 검증이 막는다.
     write('_site/admin.html', '<!-- leaked -->');
+    write('_site/data/project.json', '{}');
     const failures = verifyPagesArtifact(tempRoot, artifactRoot);
     assert.ok(failures.some((item) => /로컬 전용 내부 화면이 공개 산출물에 포함됨: admin\.html/.test(item)), failures.join('\n'));
+    assert.ok(failures.some((item) => /로컬 전용 내부 화면이 공개 산출물에 포함됨: data\/project\.json/.test(item)), failures.join('\n'));
   } finally {
     for (const relative of localOnly) fs.rmSync(path.join(tempRoot, ...relative.split('/')), { force: true });
     fs.rmSync(path.join(artifactRoot, 'admin.html'), { force: true });
+    fs.rmSync(path.join(artifactRoot, 'data', 'project.json'), { force: true });
+  }
+});
+
+test('data/ 에 공개·로컬 전용 어느 목록에도 없는 파일이 생기면 빌드가 멈춘다', () => {
+  write('data/unlisted-extra.json', '{}');
+  try {
+    assert.throws(() => policy.expectedPublicFiles(tempRoot), /고정 허용목록/);
+  } finally {
+    fs.rmSync(path.join(tempRoot, 'data', 'unlisted-extra.json'), { force: true });
   }
 });
 

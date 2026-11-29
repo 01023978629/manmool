@@ -69,14 +69,13 @@
     "channelPublicId": "_yourid",
     "channelAddUrl": "http://pf.kakao.com/_yourid",
     "chatUrl": "http://pf.kakao.com/_yourid/chat"
-  },
-  "demoMode": false
+  }
 }
 ```
 
 - `n8n.enabled: true` + `inquiryWebhookUrl` 설정 → 폼 제출이 n8n으로 전송됩니다.
 - `kakao.chatUrl` → "카카오톡 상담" 버튼이 채널 1:1 채팅으로 연결됩니다.
-- `demoMode` 값은 문의 저장 폴백을 켜지 않습니다. 실제 자동 접수 여부는 아래의 `n8n` 또는 명시 지원 `forms` 설정으로만 결정됩니다. 고객 문의는 `localStorage`에 백업하지 않으며, 자동 전송 실패 시에는 최신 문의 1건만 현재 탭 메모리에 남고 새로고침하거나 탭을 닫으면 사라집니다.
+- 예전 `demoMode` 키는 아무 코드도 읽지 않아 2026-11-30 에 지웠습니다. 실제 자동 접수 여부는 아래의 `n8n` 또는 명시 지원 `forms` 설정으로만 결정됩니다. 고객 문의는 `localStorage`에 백업하지 않으며, 자동 전송 실패 시에는 최신 문의 1건만 현재 탭 메모리에 남고 새로고침하거나 탭을 닫으면 사라집니다.
 
 변경 후 저장하면 코드 수정 없이 즉시 반영됩니다. (사이트 새로고침)
 > 예시 파일: [`integrations/config.example.json`](config.example.json)
@@ -85,7 +84,7 @@
 
 1. **채우기** — `data/config.json`에 실제 값 입력
    - `n8n.inquiryWebhookUrl` = n8n 상담 워크플로 **Production Webhook URL**
-   - `n8n.enabled` = `true` (`demoMode`는 접수 경로·저장 여부 검증 조건으로 사용하지 않음)
+   - `n8n.enabled` = `true`
    - `kakao.channelAddUrl`·`chatUrl` = 카카오톡 채널 홈/1:1 채팅 URL
 2. **검증** — 관리자 화면(`admin.html`) → **연동 상태** 패널에서
    - 배지가 n8n 또는 지원 폼 서비스 **연결됨**인지 확인

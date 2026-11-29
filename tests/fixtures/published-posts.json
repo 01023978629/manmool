@@ -6,7 +6,7 @@
     "공개를 내린 글: 줄을 지우지 말고 \"retired\": \"날짜 이유\" 를 단다(옛 주소는 scripts/post-redirects.json).",
     "orderBaseline: 앞 줄 수만큼은 2026-11-29 site.json 순서 그대로, 그 뒤 줄은 날짜 자리에 끼운다. siteRestHash: site.json 의 insights 밖(회사·FAQ·후기·시안…)."
   ],
-  "siteRestHash": "5ce930bbf0be2e52959b420208146a75c42bc16e193f653b728689b6dafa5487",
+  "siteRestHash": "b3261150af6b2f980b3a1da3883c66518a62ea12bd9db6f7992b943d678bcf1b",
   "orderBaseline": 98,
   "posts": [
     {"slug": "nangwol-namdaejeon-epyeonhan-33py-remodel-20261127", "date": "2026-11-27", "entryHash": "df785da973c1d72bd6b6ba0bbc2608e5eacaa8ec3738934649929cee812162a3", "photosHash": "bdef7f5f0f74519d3dea3be36a4ac1b0f8ba2024ee350e5282a87f47932f8c5b"},
@@ -100,7 +100,7 @@
     {"slug": "rainy-season-waterproof-check", "date": "2026-07-29", "entryHash": "734c02d856ec8ab49b1eebc67db77a2396f9010f3dae3a52acf4c713803f2081", "photosHash": "ff22a7c00edd99fc09e867cdd1ace96360c91862015e8fac09455165e437406c"},
     {"slug": "apt-office-construction-notice", "date": "2026-07-29", "entryHash": "d34d54ae29cd4564b2d13b6a21e5d2b2c5c1b5b68b8245368d96db0f26d6dd09", "photosHash": "71d7ae9c149ff112793d55b276ad8d0be239596b626be843b818acde9d5c46fe"},
     {"slug": "budget-guide-34py", "date": "2026-07-10", "entryHash": "85264301aef2f84553306f3c63ce6f46c047ad83cf3a45bcd76e4dcdbff1d10b", "photosHash": "7311c75b8c671af640c2123c72012b9734d39b463ae8b38c5efddab898c8e83d"},
-    {"slug": "warranty-5-checks", "date": "2026-07-04", "entryHash": "82f9e7938f7ec8e3cb02a06754ae9c6865aa9f50a1c01bbd52c8d9388c1b75fe", "photosHash": "f87642083ca3b435a97ffd26a554a8d89de27d2fa3f6d4e4812dbc6372b4949d"},
+    {"slug": "warranty-5-checks", "date": "2026-07-04", "entryHash": "ff9368bfa0bed4b820c1021cb1c4b3ca4c3ed3e5ba4a328c8900c016d12f2e2a", "photosHash": "f87642083ca3b435a97ffd26a554a8d89de27d2fa3f6d4e4812dbc6372b4949d", "edited": "2026-11-30 대표 승인: 고객 전용 링크 A/S 접수 문장을 실제 접수 경로(홈페이지 상담·전화·문자)로 고침"},
     {"slug": "contract-checklist", "date": "2026-06-27", "entryHash": "8c982345b7540aac7c8caa68da43ddf7ea9ecbcdac2447573a3b6cc908a75ad8", "photosHash": "211b6b9a393375031f272e202419759b9cb398aaf0af2d2451600afa1215d4d3"},
     {"slug": "ai-operated-interior", "date": "2026-06-20", "entryHash": "9a5f9ff0163a3a23571cf4eb1cae964c587b3b8914787472f25718d26eca4342", "photosHash": "9927bc19495b80a8f9d9f813ff6df23b7c8e69ea6b46be15a89e8a9e556c55f9"},
     {"slug": "bathroom-waterproof-signs", "date": "2026-07-16", "entryHash": "86abd567ffd822e52580a814105f5c61892f2e7c37ac4f56239a619755557881", "photosHash": "036118c40a4bb4044d00d6fd5bb37374b006509f9bdf4dbaa6ac04b9283ac8bd"},
