@@ -177,8 +177,7 @@ n8n **Settings → Variables/Credentials** 또는 컨테이너 환경변수로 �
     "channelPublicId": "_yourid",
     "channelAddUrl": "http://pf.kakao.com/_yourid",
     "chatUrl": "http://pf.kakao.com/_yourid/chat"
-  },
-  "demoMode": false
+  }
 }
 ```
 
@@ -212,7 +211,7 @@ Access-Control-Allow-Headers: Content-Type
 ## 8. 운영 체크리스트
 
 - [ ] **lite 워크플로 하나만** Active ON (고급 버전과 동시 활성 금지 — 웹훅 경로 충돌)
-- [ ] `demoMode: false`, `n8n.enabled: true`
+- [ ] `n8n.enabled: true`
 - [ ] 비밀값(Sheets·카카오 토큰)은 **n8n에만**, repo엔 없음
 - [ ] 승인 전에는 고객에게 아무것도 발송되지 않음(무승인 발송 0)
 - [ ] 개인정보·사진 공개·전자서명 동의 문구 확인
@@ -221,6 +220,6 @@ Access-Control-Allow-Headers: Content-Type
 ---
 
 > 요약(무료 경로): **경로 A로 n8n을 띄우고 → `manmul-inquiry-lite` + 챗봇 import →
-> Google Sheets·알림 자격증명만 연결 → config.json에 Webhook URL 넣고 demoMode 끄기 →
+> Google Sheets·알림 자격증명만 연결 → config.json에 Webhook URL 넣고 `n8n.enabled` 켜기 →
 > admin 연동 상태에서 테스트**. Claude 키·Postgres 없이 여기까지면 실서비스 전환 완료입니다.
 > 문의량이 늘면 `manmul-inquiry`(Claude+Postgres)로 무중단 교체(웹훅 경로 동일).

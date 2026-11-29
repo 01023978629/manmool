@@ -3,7 +3,7 @@
   'use strict';
 
   const SQM_PER_PYEONG = 3.3058;
-  const PRICE_BASIS = '2026.07 수도권 소규모 현장 · 부가세 포함 · 철거·폐기 별도';
+  const PRICE_BASIS = '2026.07 기준 참고가(실측 후 확정) · 부가세 포함 · 철거·폐기 별도';
   const PRICE_SOURCES = [
     { label: '2026 시중노임단가', href: 'https://info.cak.or.kr/lay1/bbs/S1T9C12/A/2/view.do?article_seq=153489&condition=&cpage=1&keyword=&mode=view&rows=10' },
     { label: '2026 건설공사 표준품셈', href: 'https://www.codil.or.kr/helpdesk/read.do?bbsId=BBSMSTR_900000000202&nttId=13261' },
@@ -529,7 +529,7 @@
           </table>
         </div>
         <p class="fm-bom-sources"><b>검산 근거</b>${PRICE_SOURCES.map((source) => `<a href="${source.href}" target="_blank" rel="noopener">${source.label}</a>`).join('')}</p>
-        <p class="fm-bom-note">시안에 표시된 공간 한 곳만 산정한 참고 견적입니다. 2026년 공표 노임·표준품셈과 최근 욕실·도배 시장가를 교차 확인해 수도권 소규모 현장의 최소 출역, 보양, 절단, 운반 부담을 반영했습니다. 작은 이미지는 자재 적용 예시이며 제품 링크는 사양 확인용입니다. 실제 납품가는 대리점·수량·운임에 따라 달라집니다. 현장 예비비 8%를 반영했고 기존 마감 철거·폐기·양중·가전·구조 변경은 제외됩니다. 최종 수량과 금액은 방문 실측 후 확정됩니다.</p>
+        <p class="fm-bom-note">시안에 표시된 공간 한 곳만 산정한 참고 견적입니다. 2026년 공표 노임·표준품셈과 최근 욕실·도배 시장가를 교차 확인해 소규모 현장의 최소 출역, 보양, 절단, 운반 부담을 반영했습니다. 작은 이미지는 자재 적용 예시이며 제품 링크는 사양 확인용입니다. 실제 납품가는 대리점·수량·운임에 따라 달라집니다. 현장 예비비 8%를 반영했고 기존 마감 철거·폐기·양중·가전·구조 변경은 제외됩니다. 최종 수량과 금액은 방문 실측 후 확정됩니다.</p>
       </section>`;
   }
 

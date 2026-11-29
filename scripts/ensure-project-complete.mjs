@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LOCAL_ONLY_FILES, expectedPublicFiles } from './pages-artifact-policy.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -103,6 +104,21 @@ if (!/setFullYear\(d\.getFullYear\(\) \+ Number/.test(state)) {
 /* ⑦ 이 브라우저에만 있다는 사실을 감추지 않는다 */
 if (!/이 브라우저에만/.test(fieldHtml)) {
   fail.push('field.html 이 "이 처리는 이 브라우저에만 기록된다"는 사실을 밝히지 않는다 — 대표가 고객도 본 줄 안다.');
+}
+
+/* ⑧ 미리보기 데모는 공개 주소에 없다 (2026-11-30 대표 승인)
+ *   고객 전용 조회(mypage)·현장관리(field)·A/S 접수(as)와 그 데이터(data/project.json)는 데모다. 실제로는 고객에게 전용 링크를
+ *   주지 않는다(진행 사진은 카카오톡, A/S 는 홈페이지 상담 'A/S·하자'·전화·문자). 공개 주소에 열려 있으면 없는 서비스를 약속하는 셈이라
+ *   Pages 공개 산출물에서 뺐다 — 파일은 저장소에 남고 로컬에서 연다. robots.txt·홈 하단이 그 이름을 알리지 않는지도 본다. */
+{
+  const publicFiles = new Set(expectedPublicFiles(ROOT).map(({ relative }) => relative));
+  for (const relative of ['mypage.html', 'field.html', 'as.html', 'js/mypage.js', 'js/field.js', 'js/as.js', 'js/project-state.js', 'data/project.json']) {
+    if (!LOCAL_ONLY_FILES.includes(relative)) fail.push(`${relative} 이 로컬 전용 목록(pages-artifact-policy LOCAL_ONLY_*)에 없다.`);
+    if (publicFiles.has(relative)) fail.push(`${relative} 이 Pages 공개 허용목록에 들어 있다 — 운영하지 않는 고객 전용 링크 데모가 공개 주소로 다시 열린다.`);
+  }
+  const robots = read('robots.txt');
+  if (/(?:mypage|field|as)\.html/.test(robots)) fail.push('robots.txt 가 공개하지 않는 데모 화면(mypage·field·as) 이름을 알린다.');
+  if (/href="(?:mypage|field|as)\.html/.test(read('index.html'))) fail.push('index.html 이 공개하지 않는 데모 화면(mypage·field·as)으로 링크한다 — 공개 사이트에서 끊긴 링크가 된다.');
 }
 
 if (fail.length) {

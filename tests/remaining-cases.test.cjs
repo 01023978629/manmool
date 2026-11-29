@@ -12,6 +12,7 @@ const legacyInsights=site.insights.filter(a=>LEGACY_SLUGS.includes(a.slug));
 const targets=["samho-apartment-rain-pipe-repair-202609","samho-apartment-rain-pipe-repair-second-home-202609","samsung-balcony-rain-pipe-repair-202609","pyeonghaneul-apartment-leak-repair-20260909","buyeo-buyeong-balcony-waterproofing","daejeon-geumho-hansarang-balcony-floor-screed","daejeon-jung-gu-heating-pipe-leak-repair","daejeon-jung-gu-yard-water-valve-leak","apartment-balcony-rain-pipe-replacement","apartment-upper-lower-rain-pipe-repair","apartment-basement-cast-iron-pipe-repair","eunhasu-bathroom-waterproof","mugunghwa-pipe-replacement","yeolmae-waterproof-screed","geumseong-basement-pipe-valve","seonbi-pipe-replacement","taesan-rain-pipe-replacement","beomjigi-bathroom-waterproof","gaon-bathroom-waterproof","doram-waterproof-heating","sejong-cafe-waterproof","mokdong-trench-drain","daejeon-church-canopy","taesan-lexan-frame","nonsan-fire-door","daejayeon-bathroom-fixtures","daejeon-cafe-restroom-remodel","dodam-floor-screed","samsung-apartment-drain-pipe-replacement","hanbat-drain-replacement"];
 // 2026-11-28(요금 문구): 정보글 'rainy-season-waterproof-check'·'bathroom-waterproof-signs'의 '점검과 방문 실측은 무료이니' 한 문장을 FAQ 정본(1차 방문 실측 무료, 누수탐지는 장비 탐지 착수부터 유료)에 맞춰 조건형으로 고쳤다(PR #231) — 기존 글이 바뀐 것이라 개수는 그대로 두고 해시만 다시 고정.
 // 두 글의 그 문장 말고는 글·순서·사진 어느 것도 바뀌지 않았다(origin/main 9d3cb6c 의 site.json 으로 같은 선택식을 돌려 종전 고정값이 나오는 것을 먼저 확인). 조건 없는 '무료'는 scripts/ensure-fee-honesty.mjs 가 막는다.
+// 2026-11-30(신뢰·정합성 정리, 대표 승인): 정보글 'warranty-5-checks' body[3] 의 '고객 전용 링크에서 바로 A/S를 접수' 한 문장을 실제 접수 경로(홈페이지 상담 A/S·하자·전화·문자)로 고쳤다 — 개수는 그대로, 해시만 다시 고정(origin/main ce3df31 의 site.json 으로 종전값 3b55dbde… 확인, 바뀐 글 객체는 이 글 하나).
 const protectedSlugs=["chungmu-heating-rust-water-flushing-20260930","chungmu-heating-manifold-installation-20260930","seonbi-boiler-pipe-leak-repair-20260929","doan-central-bathroom-pipe-waterproof-20260923","jinjam-town-rain-pipe-repair-202609","interior-quote-contract-comparison","wallpaper-silk-paper","flooring-lifestyle","kitchen-countertop-under-sink","bathroom-tile-grout-slope","carpentry-storage-partition-molding","electrical-before-wallpaper","renovation-while-occupied","renovation-process-sequence","leak-insurance-guide","apt-office-repair-partner","rainy-season-waterproof-check","apt-office-construction-notice","budget-guide-34py","warranty-5-checks","contract-checklist","ai-operated-interior","bathroom-waterproof-signs","partial-vs-full-remodel","warranty-periods-by-work","extra-work-dispute-prevention"];
 const splitSlug='yeolmae-extension-floor-screed';
 const hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -25,14 +26,14 @@ const facts=items=>targets.map(slug=>{
 const cases=targets.concat(splitSlug).map(slug=>site.insights.find(a=>a.slug===slug));
 test('승인 범위: 기존 5개·안내 21개·카탈로그·기존 URL 순서·사진 설명·영상 보존',()=>{
   assert.equal(legacyInsights.length,57);
-  assert.equal(hash(site.insights.filter(a=>protectedSlugs.includes(a.slug))),'3b55dbdec5fa27ad1ded64dbc9648dfca022c730638d4a3d65a119df017af51a');
+  assert.equal(hash(site.insights.filter(a=>protectedSlugs.includes(a.slug))),'adbc24971f8c207dcdf0056f3ec53b49503d8ca257af757b96e485d6675f93a4');
   // site.json 의 insights 밖(회사·FAQ…) 고정은 장부 siteRestHash 로 옮겼다(2026-11-29).
   assert.equal(hash(legacyInsights.filter(a=>a.slug!==splitSlug).map(a=>a.slug)),'0366b289dad2cdc3a506f0e3c7c0c87a2e8c85921bdde330c8dfc8caf519dfdd');
   assert.equal(hash(facts(site.insights)),'02ca1c566aecf64f288884dc7cc907d8224b3ad5787b374ab9b00c05972778e3');
   const mutated=structuredClone(site.insights);mutated.find(a=>a.slug===targets[0]).body.reverse();
   assert.notEqual(hash(facts(mutated)),'02ca1c566aecf64f288884dc7cc907d8224b3ad5787b374ab9b00c05972778e3');
   const altered=structuredClone(site.insights);altered.find(a=>a.slug===protectedSlugs[0]).title+='변이';
-  assert.notEqual(hash(altered.filter(a=>protectedSlugs.includes(a.slug))),'3b55dbdec5fa27ad1ded64dbc9648dfca022c730638d4a3d65a119df017af51a');
+  assert.notEqual(hash(altered.filter(a=>protectedSlugs.includes(a.slug))),'adbc24971f8c207dcdf0056f3ec53b49503d8ca257af757b96e485d6675f93a4');
 });
 test('공개 원본 사진·동영상 186개 파일 내용 보존',()=>{
   const files=[...new Set(legacyInsights.flatMap(a=>[a.image,...a.body.flatMap(b=>[b.img,b.video,b.videoPoster])]).filter(Boolean).map(p=>p.split('?')[0]))].sort();

@@ -20,12 +20,12 @@
 
 ## 🚀 지금 실서비스로 전환하기 (대표님 우선순위)
 
-현재는 **데모 모드**(`data/config.json`의 `demoMode: true`)입니다. 아래 순서로 켜면 됩니다.
+자동 접수 여부는 `data/config.json` 의 접수 설정(`inbox`·`n8n`·`forms`)으로만 정해집니다(예전 `demoMode` 키는 읽는 코드가 없어 2026-11-30 에 지웠습니다). 아래 순서로 켜면 됩니다.
 각 단계는 독립적이라 **1번만 해도 상담이 실제로 대표님께 도착**합니다.
 
 **1️⃣ 상담이 이메일로 오게 — 가장 빠름 · 약 2분 · 무료**
 Web3Forms에 이메일만 넣고 `access_key`를 발급(회원가입 없음)받아 저(AI)에게 알려주시면,
-`config.json`에 넣고 `demoMode`를 끕니다. 그 순간부터 홈페이지 상담이 **대표 이메일로 자동 도착**합니다.
+`config.json`에 넣습니다. 그 순간부터 홈페이지 상담이 **대표 이메일로 자동 도착**합니다.
 현재 코드 그대로 동작하므로 서버·배포가 필요 없습니다. → 상세 [`integrations/INTEGRATION.md`](integrations/INTEGRATION.md) §3-1
 
 **2️⃣ 검색에 노출되게 — 유입 · 무료**
@@ -44,7 +44,7 @@ n8n 무료 워크플로(규칙엔진 + Google Sheets)로 리드 저장·알림·
 - **[hyeonjang](https://github.com/01023978629/hyeonjang) ("현장.")** = **대내 운영 앱** — 사장님이 현장·견적·정산·A/S·회계를 관리하는 단일 파일 PWA(별도 저장소).
 - **연결:** 상담 리드는 폼에서 **바로 외부 접수 경로(Web3Forms 또는 n8n)로 전송**되어 대표 이메일로 들어옵니다. 운영 앱 진입점 주소는 `data/config.json`의 `hyeonjang.appUrl` 하나로 제어합니다(상단 유틸리티 바·푸터·데모 배너 공통 — `js/hj-link.js`).
   - 관리자 화면에서 리드를 `#lead=` 딥링크로 운영 앱에 넘기던 **"🏗 현장 앱으로 보내기" 버튼은 지금 없습니다.** 리드 개인정보를 브라우저에 보관하지 않도록 바꾸면서 함께 내렸습니다(관리자 화면은 접수 경로 상태 확인과 콘텐츠 편집만 합니다). 운영 앱 쪽 `?lead=` 인입 경로는 남아 있지만, 이 저장소에서 그리로 보내는 화면은 없습니다 — 다시 열려면 만들어야 하는 기능이지 설정으로 켜는 것이 아닙니다.
-- manmool의 `field.html`·`as.html`은 **미리보기 데모**로 유지하되, 실제 운영은 운영 앱으로 안내합니다.
+- manmool의 `mypage.html`·`field.html`·`as.html`은 **미리보기 데모**라 2026-11-30 부터 **공개 주소에 없습니다(로컬 전용)**. 실제 운영은 운영 앱으로 하고, 고객에게 전용 링크를 주지 않습니다 — 진행 사진은 카카오톡으로 공유하고, A/S 는 홈페이지 상담('A/S·하자')·전화·문자로 받습니다.
 
 ## 홈페이지 (고객 화면)
 
@@ -63,13 +63,13 @@ n8n 무료 워크플로(규칙엔진 + Google Sheets)로 리드 저장·알림·
 |--------|------|
 | `admin.html` 관리자 | 외부 접수 경로 **연동 상태** 확인·테스트 + 비개인 콘텐츠 편집기 (리드 **승인/보류/거절** 은 `lead-inbox.html` 접수함에서 — 사람 승인 장치). **공개 주소에는 없음(로컬 전용)** |
 | `case-new.html` 사례 등록 | 사례 재료 정리(브라우저 IndexedDB, 전송 없음). **공개 주소에는 없음(로컬 전용)** — 실제 공개는 Claude PR(`scripts/new-case-post.mjs`)로 |
-| `mypage.html` 고객 전용 링크 페이지 | **본인확인(휴대폰 뒷4자리)·최초 동의** 후 입장 → 일정·오늘의 공정·**공개 현장사진**·**계약서 전자 서명**·자재선택·**변경/추가공사 승인·기록**·**대금 흐름(계좌 안내→입금 확인·기록)**·**국가기준 하자보증(방수 3년·설비 2년·마감 1년)**·문서·카카오톡 알림 이력·준공 체크리스트·**완공 후 후기/소개** |
-| `field.html` 현장관리 | 오늘 할 작업·작업 전후 사진·자재 입고·문제 보고(고위험은 사람 확인)·추가공사 요청·출입 기록·완료 체크 |
-| `as.html` A/S 센터 | 하자 위치·사진 접수 → **유형 자동분류·긴급도 판단·담당 배정·방문 일정**·고객 확인 |
+| `mypage.html` 고객 전용 링크 페이지(**미리보기 데모 · 로컬 전용** — 실제로는 운영하지 않음) | **본인확인(휴대폰 뒷4자리)·최초 동의** 후 입장 → 일정·오늘의 공정·**공개 현장사진**·**계약서 전자 서명**·자재선택·**변경/추가공사 승인·기록**·**대금 흐름(계좌 안내→입금 확인·기록)**·**국가기준 하자보증(방수 3년·설비 2년·마감 1년)**·문서·카카오톡 알림 이력·준공 체크리스트·**완공 후 후기/소개** |
+| `field.html` 현장관리(**데모 · 로컬 전용**) | 오늘 할 작업·작업 전후 사진·자재 입고·문제 보고(고위험은 사람 확인)·추가공사 요청·출입 기록·완료 체크 |
+| `as.html` A/S 센터(**데모 · 로컬 전용**) | 하자 위치·사진 접수 → **유형 자동분류·긴급도 판단·담당 배정·방문 일정**·고객 확인 |
 
-> 모든 화면은 **프로젝트 단위**로 데이터가 연결됩니다 (`data/project.json`). 금액·계약·발송은 대표/고객 승인 후에만 진행합니다.
+> 데모 화면은 **프로젝트 단위**로 데이터가 연결됩니다 (`data/project.json` — 데모 데이터, 로컬 전용). 금액·계약·발송은 대표/고객 승인 후에만 진행합니다.
 
-> **로컬 전용 화면(2026-11-19~):** `admin.html`·`case-new.html` 은 로그인 없이 공개 주소에서 열리던 곳이라 GitHub Pages 공개 산출물에서 뺐습니다(파일은 저장소에 그대로, `scripts/pages-artifact-policy.mjs` 의 `LOCAL_ONLY_*`). 쓰려면 Claude 에게 "관리자 화면 열어줘"라고 하시면 됩니다. 직접 열려면 저장소를 내려받은 폴더(`git clone https://github.com/01023978629/manmool`)에서 Windows 는 `py -m http.server 8000 --bind 127.0.0.1`(맥·리눅스는 `python3 -m http.server 8000 --bind 127.0.0.1`)을 실행하고 브라우저로 `http://127.0.0.1:8000/admin.html` 을 엽니다(파일을 더블클릭하면 `data/*.json` 을 못 읽습니다). **`--bind 127.0.0.1` 을 빼지 마세요** — 빼면 같은 와이파이의 다른 기기도 저장소 폴더 전체(.git·문서·서버 소스)를 받아 갈 수 있습니다. Windows 의 `python` 명령은 스토어 안내만 띄우는 경우가 많아 `py` 를 씁니다.
+> **로컬 전용 화면(2026-11-19~):** `admin.html`·`case-new.html` 은 로그인 없이 공개 주소에서 열리던 곳이라 GitHub Pages 공개 산출물에서 뺐습니다(파일은 저장소에 그대로, `scripts/pages-artifact-policy.mjs` 의 `LOCAL_ONLY_*`). 2026-11-30 부터 `mypage.html`·`field.html`·`as.html`(+`js/mypage.js`·`js/field.js`·`js/as.js`·`js/project-state.js`·`data/project.json`)도 같은 방식으로 로컬 전용입니다 — 운영하지 않는 고객 전용 링크를 공개 주소가 약속하지 않게. 쓰려면 Claude 에게 "관리자 화면 열어줘"라고 하시면 됩니다. 직접 열려면 저장소를 내려받은 폴더(`git clone https://github.com/01023978629/manmool`)에서 Windows 는 `py -m http.server 8000 --bind 127.0.0.1`(맥·리눅스는 `python3 -m http.server 8000 --bind 127.0.0.1`)을 실행하고 브라우저로 `http://127.0.0.1:8000/admin.html` 을 엽니다(파일을 더블클릭하면 `data/*.json` 을 못 읽습니다). **`--bind 127.0.0.1` 을 빼지 마세요** — 빼면 같은 와이파이의 다른 기기도 저장소 폴더 전체(.git·문서·서버 소스)를 받아 갈 수 있습니다. Windows 의 `python` 명령은 스토어 안내만 띄우는 경우가 많아 `py` 를 씁니다.
 
 ## 구조
 
@@ -110,7 +110,7 @@ integrations/n8n/*.workflow.json        n8n 워크플로(import용)
    - ⭐ `manmul-inquiry-lite.workflow.json` — **무료**(규칙엔진 + Google Sheets). API 키·DB 불필요
    - `kakao-chatbot-skill.workflow.json` — 카카오 i 오픈빌더 챗봇 스킬서버
    - 〈고급〉 `manmul-inquiry.workflow.json` — Claude 요약 + Postgres (문의량 많을 때). lite와 **동시 활성 금지**(웹훅 경로 동일)
-2. `data/config.json`에 n8n 웹훅 URL과 카카오 채널 URL을 넣고 `enabled: true`, `demoMode: false`로 전환합니다.
+2. `data/config.json`에 n8n 웹훅 URL과 카카오 채널 URL을 넣고 `enabled: true`로 전환합니다.
 3. 자세한 절차는 [`integrations/INTEGRATION.md`](integrations/INTEGRATION.md) 참고.
 4. **n8n을 아직 안 띄웠다면** — 무료 클라우드부터 처음부터 세우는
    [`integrations/SETUP-n8n-kakao.md`](integrations/SETUP-n8n-kakao.md)를 먼저 보세요.
