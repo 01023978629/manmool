@@ -75,6 +75,54 @@ html:has(body.service-page) { scroll-padding-top: 0; }
 }
 .service-page .section-head h2 { text-wrap: balance; }
 .service-page .section-head p { line-height: 1.85; }
+.service-page .service-case-guide {
+  padding: clamp(24px, 4vw, 48px) 16px;
+  background: #fffdf9;
+  border-bottom: 1px solid #e5e2da;
+}
+.service-page .service-case-guide-inner {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.service-page .service-case-guide h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+  line-height: 1.3;
+}
+.service-page .service-case-guide p {
+  margin: 0;
+  color: #515e62;
+  line-height: 1.65;
+}
+.service-page .service-case-guide-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.service-page .service-case-guide-list a {
+  display: grid;
+  gap: 4px;
+  height: 100%;
+  padding: 12px 15px;
+  border: 1px solid #dfd9cf;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--service-accent);
+  text-decoration: none;
+}
+.service-page .service-case-guide-list a:hover strong { text-decoration: underline; }
+.service-page .service-case-guide-list a:focus-visible {
+  outline: 3px solid var(--service-accent);
+  outline-offset: 2px;
+}
+.service-page .service-case-guide-list span {
+  color: #515e62;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
 @media (max-width: 960px) {
   .service-page .service-family { display: flex; }
 }
@@ -84,6 +132,7 @@ html:has(body.service-page) { scroll-padding-top: 0; }
   .service-page .service-family a { flex: 1; padding: 8px 6px; }
   .service-page .service-jump-nav { justify-content: flex-start; overflow-x: auto; gap: 4px; padding-inline: 10px; scrollbar-width: thin; }
   .service-page .service-jump-nav a { flex-grow: 1; padding-inline: 10px; }
+  .service-page .service-case-guide-list { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   html:has(.service-page) { scroll-behavior: auto; }
