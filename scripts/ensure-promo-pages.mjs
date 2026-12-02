@@ -18,8 +18,10 @@ const indexHead = index.split('</head>')[0] || '';
 const indexBody = index.split('</head>')[1] || '';
 const leakHead = leak.split('</head>')[0] || '';
 
-check(/<title>[^<]*대전 인테리어·리모델링/.test(indexHead), 'index.html 검색 제목이 인테리어 중심이 아니다');
-check(!/<title>[^<]*누수탐지/.test(indexHead), 'index.html 검색 제목에 누수탐지가 주업종처럼 남아 있다');
+// 2026-12-02 대표 요청(PR #252): 홈 검색 제목에 '대전 누수'·'누수탐지'를 함께 넣는다.
+// 인테리어가 맨 앞이라는 것만 지키고, 예전 '누수탐지 금지'는 거둔다(누수탐지는 실제로 하는 유료 업무 — FAQ·사례 분류에 있음).
+check(/<title>대전 인테리어·/.test(indexHead), 'index.html 검색 제목이 "대전 인테리어"로 시작하지 않는다');
+check(/<title>[^<]*대전 누수/.test(indexHead), 'index.html 검색 제목에 "대전 누수"가 없다');
 check(/id="realWork"/.test(index) && (index.match(/class="real-work-card"/g) || []).length >= 3,
   'index.html 에 실제 현장 공정 카드 3개가 없다');
 check((index.match(/class="real-work-photo"/g) || []).length === (index.match(/실제 (?:현장|공정) ·/g) || []).length,
