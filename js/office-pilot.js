@@ -10,6 +10,8 @@
   var submit = document.getElementById('officePilotSubmit');
   var config = null;
   var failureGeneration = 0;
+  var attempt = 0;
+  var submitting = false;
   var allowed = ['leak-piping', 'common-repair', 'preventive-inspection', 'other'];
   var limits = { complexName:80, officeContactName:50, phone:30, region:80, desiredStart:80, memo:500 };
 
@@ -52,20 +54,56 @@
   }
 
   function leadText(payload) { return LEAD.buildLeadText(payload); }
-  function showFailure(payload) {
+  function clearFailure() {
+    if (!failureGeneration) return;
+    var generation = failureGeneration;
+    failureGeneration = 0;
+    LEAD.clearFailure(generation);
+  }
+  function isActiveFailure(currentAttempt, generation) {
+    return currentAttempt === attempt && generation === failureGeneration;
+  }
+  function showFailure(payload, currentAttempt) {
+    if (currentAttempt !== attempt) return;
+    clearFailure();
     var generation = LEAD.rememberFailure(payload); failureGeneration = generation;
     var text = leadText(payload);
     done.hidden = false;
     done.innerHTML = '<strong>자동 접수가 완료되지 않았습니다.</strong><p>아래 방법으로 직접 전달하거나 다시 시도해 주세요.</p><div class="office-pilot-result-actions"><button id="officePilotRetry" type="button">다시 시도</button><a href="tel:01023978629">전화하기</a><a id="officePilotSms" href="sms:01023978629?body=' + encodeURIComponent(text) + '">문자로 보내기</a><button id="officePilotCopy" type="button">내용 복사</button></div>';
-    document.getElementById('officePilotCopy').addEventListener('click', function(){ LEAD.copyToClipboard(text).then(function(ok){status.textContent=ok?'문의 내용을 복사했습니다.':'복사하지 못했습니다. 내용을 직접 선택해 주세요.';}); });
-    document.getElementById('officePilotRetry').addEventListener('click', function(){
+    var copyBtn = document.getElementById('officePilotCopy');
+    var retryBtn = document.getElementById('officePilotRetry');
+    copyBtn.addEventListener('click', function(){
+      if (!isActiveFailure(currentAttempt, generation)) return;
+      LEAD.copyToClipboard(text).then(function(ok){
+        if (!isActiveFailure(currentAttempt, generation)) return;
+        status.textContent=ok?'문의 내용을 복사했습니다.':'복사하지 못했습니다. 내용을 직접 선택해 주세요.';
+      }).catch(function(){
+        if (!isActiveFailure(currentAttempt, generation)) return;
+        status.textContent='복사하지 못했습니다. 내용을 직접 선택해 주세요.';
+      });
+    });
+    function retryFailed() {
+      if (!isActiveFailure(currentAttempt, generation)) return;
+      retryBtn.disabled = false;
+      status.textContent='아직 자동 접수가 되지 않았습니다. 전화·문자 또는 복사를 이용해 주세요.';
+    }
+    retryBtn.addEventListener('click', function(){
+      if (retryBtn.disabled || !isActiveFailure(currentAttempt, generation)) return;
+      retryBtn.disabled = true;
       status.textContent='다시 접수하고 있습니다.';
-      LEAD.retryLatest(config).then(function(result){ if(result.status==='sent'){ LEAD.clearFailure(generation); showSuccess(result.receiptNo); } else status.textContent='아직 자동 접수가 되지 않았습니다. 전화·문자 또는 복사를 이용해 주세요.'; });
+      LEAD.retryLatest(config).then(function(result){
+        if (!isActiveFailure(currentAttempt, generation)) return;
+        if (result && result.status==='sent' && result.generation===generation) {
+          showSuccess(result.receiptNo, currentAttempt);
+        } else {
+          retryFailed();
+        }
+      }).catch(retryFailed);
     });
   }
-  function showSuccess(receiptNo) {
-    if (failureGeneration) LEAD.clearFailure(failureGeneration);
-    failureGeneration = 0;
+  function showSuccess(receiptNo, currentAttempt) {
+    if (currentAttempt !== attempt) return;
+    clearFailure();
     status.textContent=''; done.hidden=false;
     // 접수번호는 접수함(서버)이 받았을 때만 온다. 형식이 맞을 때만 보여 준다.
     var receipt = /^LD-\d{8}-\d{4,6}$/.test(String(receiptNo||'')) ? '<p class="office-pilot-receipt">접수번호 <b>'+String(receiptNo)+'</b> — 문의하실 때 이 번호를 말씀해 주세요.</p>' : '';
@@ -75,12 +113,30 @@
 
   LEAD.loadConfig().then(function(value){ config=value; });
   form.addEventListener('submit', function(event){
-    event.preventDefault(); var data=collect(); var error=validate(data); done.hidden=true; done.innerHTML='';
+    event.preventDefault();
+    if (submitting) return;
+    clearFailure();
+    var currentAttempt = ++attempt;
+    var data=collect(); var error=validate(data); done.hidden=true; done.innerHTML='';
     if(error){status.classList.add('err'); status.textContent=error; return;}
     status.classList.remove('err');
     var metadata=REVENUE.captureLeadMetadata(window.location,'office-pilot-submit');
     var payload=Object.assign({},data,metadata,{source:'office-pilot',submittedAt:new Date().toISOString(),status:'신규'});
+    submitting = true;
     submit.disabled=true; status.textContent='접수하고 있습니다.';
-    Promise.resolve(config || LEAD.loadConfig()).then(function(current){config=current; return LEAD.deliver(current,payload);}).then(function(sent){ if(sent===true) showSuccess(payload.receiptNo); else showFailure(payload); }).catch(function(){showFailure(payload);}).finally(function(){submit.disabled=false;});
+    Promise.resolve(config || LEAD.loadConfig()).then(function(current){
+      config=current;
+      if (currentAttempt !== attempt) return;
+      return LEAD.deliver(current,payload);
+    }).then(function(sent){
+      if (currentAttempt !== attempt) return;
+      if(sent===true) showSuccess(payload.receiptNo, currentAttempt); else showFailure(payload, currentAttempt);
+    }).catch(function(){
+      if (currentAttempt !== attempt) return;
+      showFailure(payload, currentAttempt);
+    }).finally(function(){
+      if (currentAttempt !== attempt) return;
+      submitting=false; submit.disabled=false;
+    });
   });
 })();

@@ -675,6 +675,48 @@ test('이전 세대의 늦은 성공은 stale이며 새 실패를 지우지 않�
   ]);
 });
 
+test('이전 세대 재전송 중 새 세대 재전송은 별도 Promise로 시작하고 응답 순서와 무관하게 B만 sent·A는 stale이다', async () => {
+  for (const releaseOrder of [['A', 'B'], ['B', 'A']]) {
+    const requests = [];
+    const releases = {};
+    const loaded = loadLead({
+      fetch: (url, options) => {
+        const body = JSON.parse(options.body);
+        requests.push(body);
+        const key = body.kind === 'A-fixture' ? 'A' : 'B';
+        return new Promise(resolve => {
+          releases[key] = () => resolve(response(200, '{"ok":true}'));
+        });
+      }
+    });
+
+    const genA = loaded.lead.rememberFailure({ kind: 'A-fixture' });
+    const attemptA = loaded.lead.retryLatest(n8nConfig());
+    await new Promise(resolve => setImmediate(resolve));
+
+    const genB = loaded.lead.rememberFailure({ kind: 'B-fixture' });
+    const attemptB = loaded.lead.retryLatest(n8nConfig());
+    const duplicateB = loaded.lead.retryLatest(n8nConfig());
+
+    assert.notEqual(attemptA, attemptB);
+    assert.equal(duplicateB, attemptB);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(requests.length, 2);
+
+    for (const key of releaseOrder) {
+      releases[key]();
+      await new Promise(resolve => setImmediate(resolve));
+    }
+
+    const [resA, resB] = await Promise.all([attemptA, attemptB]);
+    assert.equal(resA.status, 'stale');
+    assert.equal(resA.generation, genA);
+    assert.equal(resB.status, 'sent');
+    assert.equal(resB.generation, genB);
+    assert.deepEqual(requests.map(({ kind }) => kind), ['A-fixture', 'B-fixture']);
+  }
+});
+
 test('clearFailure는 현재의 정확한 양수 세대만 지울 수 있다', async () => {
   const loaded = loadLead();
   const oldGeneration = loaded.lead.rememberFailure({ kind: 'old-clear-fixture' });

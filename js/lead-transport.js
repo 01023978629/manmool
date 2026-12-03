@@ -12,7 +12,7 @@
   const SUPPORTED_FORM_PROVIDERS = ['web3forms', 'generic', 'formspree'];
   let latestFailure = null;
   let failureGeneration = 0;
-  let retryInFlight = null;
+  const retryInFlightByGeneration = new Map();
 
   // 예전 브라우저 저장 문의는 내용을 읽거나 옮기지 않고 초기화마다 한 번만 제거한다.
   try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (_) {}
@@ -307,33 +307,38 @@
   }
 
   function retryLatest(config) {
-    if (retryInFlight) return retryInFlight;
     if (!latestFailure) return Promise.resolve({ status: 'empty', generation: 0 });
 
     const captured = latestFailure;
+    const generation = captured.generation;
+    const existing = retryInFlightByGeneration.get(generation);
+    if (existing) return existing;
+
     let promise;
     promise = Promise.resolve()
       .then(() => {
         if (!backendConfigured(config, captured.payload)) {
-          return { status: 'unavailable', generation: captured.generation };
+          return { status: 'unavailable', generation };
         }
         return deliver(config, captured.payload).then(delivered => {
           if (delivered !== true) {
-            return { status: 'failed', generation: captured.generation };
+            return { status: 'failed', generation };
           }
-          if (!latestFailure || latestFailure.generation !== captured.generation) {
-            return { status: 'stale', generation: captured.generation };
+          if (!latestFailure || latestFailure.generation !== generation) {
+            return { status: 'stale', generation };
           }
           latestFailure = null;
           // 재전송은 복제본으로 나가므로 접수번호를 결과에 실어 화면이 원본에 붙일 수 있게 한다.
-          return { status: 'sent', generation: captured.generation, receiptNo: typeof captured.payload.receiptNo === 'string' ? captured.payload.receiptNo : '' };
+          return { status: 'sent', generation, receiptNo: typeof captured.payload.receiptNo === 'string' ? captured.payload.receiptNo : '' };
         });
       })
-      .catch(() => ({ status: 'failed', generation: captured.generation }))
+      .catch(() => ({ status: 'failed', generation }))
       .finally(() => {
-        if (retryInFlight === promise) retryInFlight = null;
+        if (retryInFlightByGeneration.get(generation) === promise) {
+          retryInFlightByGeneration.delete(generation);
+        }
       });
-    retryInFlight = promise;
+    retryInFlightByGeneration.set(generation, promise);
     return promise;
   }
 
