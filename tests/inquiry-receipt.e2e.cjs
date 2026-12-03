@@ -275,3 +275,72 @@ test('관리사무소 파일럿 폼: 접수함이 번호를 주면 접수 화면
   await direct.ctx.close();
   await off.ctx.close();
 });
+
+for (const oldAccepted of [true, false]) {
+  test('관리사무소 지연 응답: 이전 재시도 ' + (oldAccepted ? '성공' : '실패') + '이 새 신청에 반영되지 않는다', async t => {
+    const { page, ctx, pageErrors } = await openPage('office.html', { mail: 'fail', inbox: 'fail' });
+    t.after(() => ctx.close());
+    const name = page.locator('#pilotComplexName');
+    const submit = page.locator('#officePilotSubmit');
+    const status = page.locator('#officePilotStatus');
+    const done = page.locator('#officePilotDone');
+    await name.fill('테스트 신청 A');
+    await page.fill('#pilotOfficeContactName', '테스트 담당');
+    await page.fill('#pilotPhone', '070-1234-5678');
+    await page.fill('#pilotRegion', '테스트 지역');
+    await page.check('input[name="pilotInterest"][value="leak-piping"]');
+    await page.check('#pilotPrivacyConsent');
+    await submit.click();
+
+    const retry = page.locator('#officePilotRetry');
+    await retry.waitFor();
+    await page.evaluate(() => {
+      const transport = window.ManmulLead;
+      const originalRetry = transport.retryLatest;
+      transport.retryLatest = (...args) => {
+        const request = originalRetry(...args);
+        request.then(() => { window.officeRetryCompleted = true; });
+        return request;
+      };
+      transport.copyToClipboard = () => new Promise(resolve => {
+        window.resolveOldOfficeCopy = resolve;
+      });
+    });
+    await page.locator('#officePilotCopy').click();
+
+    let captureOld, captureNew;
+    const first = new Promise(resolve => { captureOld = resolve; });
+    const second = new Promise(resolve => { captureNew = resolve; });
+    const received = [];
+    await page.route(INBOX_URL, route => {
+      const application = route.request().postDataJSON().payload.complexName;
+      received.push(application);
+      (application === '테스트 신청 A' ? captureOld : captureNew)(route);
+    });
+    await retry.click();
+    const oldRequest = await first;
+    const retryDisabled = await retry.isDisabled();
+    await name.fill('테스트 신청 B');
+    await submit.click();
+    const newRequest = await second;
+
+    await oldRequest.fulfill({
+      contentType: 'application/json',
+      json: oldAccepted ? { ok: true, receiptNo: 'LD-20260903-0001' } : { ok: false, error: 'server-error' },
+    });
+    await page.waitForFunction(() => window.officeRetryCompleted);
+    assert.equal(await name.inputValue(), '테스트 신청 B', '이전 재시도가 입력을 초기화했다');
+    assert.equal(await status.textContent(), '접수하고 있습니다.');
+    assert.equal(await done.isHidden(), true);
+    await page.evaluate(() => window.resolveOldOfficeCopy(true));
+    assert.equal(await status.textContent(), '접수하고 있습니다.');
+    assert.ok(retryDisabled, '진행 중인 재시도 버튼이 비활성화되어야 한다');
+
+    // Scripted or repeated submits while this request is active must not start another send.
+    await page.locator('#officePilotForm').dispatchEvent('submit');
+    await newRequest.fulfill({ contentType: 'application/json', json: { ok: true, receiptNo: RECEIPT } });
+    assert.equal(await done.locator('.office-pilot-receipt b').innerText(), RECEIPT);
+    assert.deepEqual(received, ['테스트 신청 A', '테스트 신청 B']);
+    assert.deepEqual(pageErrors, []);
+  });
+}
