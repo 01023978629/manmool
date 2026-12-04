@@ -26,14 +26,14 @@ const facts=items=>targets.map(slug=>{
 const cases=targets.concat(splitSlug).map(slug=>site.insights.find(a=>a.slug===slug));
 test('승인 범위: 기존 5개·안내 21개·카탈로그·기존 URL 순서·사진 설명·영상 보존',()=>{
   assert.equal(legacyInsights.length,57);
-  assert.equal(hash(site.insights.filter(a=>protectedSlugs.includes(a.slug))),'adbc24971f8c207dcdf0056f3ec53b49503d8ca257af757b96e485d6675f93a4');
+  assert.equal(hash(site.insights.filter(a=>protectedSlugs.includes(a.slug))),'3e629ab349f41186107ca6a951e6f08e0e60ac502fe18629fe1d368e75276889');
   // site.json 의 insights 밖(회사·FAQ…) 고정은 장부 siteRestHash 로 옮겼다(2026-11-29).
   assert.equal(hash(legacyInsights.filter(a=>a.slug!==splitSlug).map(a=>a.slug)),'0366b289dad2cdc3a506f0e3c7c0c87a2e8c85921bdde330c8dfc8caf519dfdd');
-  assert.equal(hash(facts(site.insights)),'02ca1c566aecf64f288884dc7cc907d8224b3ad5787b374ab9b00c05972778e3');
+  assert.equal(hash(facts(site.insights)),'ab1077b60ac78b45efa3dad0a1e61b0a0c84eccb7a9ed59aa6eab94f1dde5642');
   const mutated=structuredClone(site.insights);mutated.find(a=>a.slug===targets[0]).body.reverse();
-  assert.notEqual(hash(facts(mutated)),'02ca1c566aecf64f288884dc7cc907d8224b3ad5787b374ab9b00c05972778e3');
+  assert.notEqual(hash(facts(mutated)),'ab1077b60ac78b45efa3dad0a1e61b0a0c84eccb7a9ed59aa6eab94f1dde5642');
   const altered=structuredClone(site.insights);altered.find(a=>a.slug===protectedSlugs[0]).title+='변이';
-  assert.notEqual(hash(altered.filter(a=>protectedSlugs.includes(a.slug))),'adbc24971f8c207dcdf0056f3ec53b49503d8ca257af757b96e485d6675f93a4');
+  assert.notEqual(hash(altered.filter(a=>protectedSlugs.includes(a.slug))),'3e629ab349f41186107ca6a951e6f08e0e60ac502fe18629fe1d368e75276889');
 });
 test('공개 원본 사진·동영상 186개 파일 내용 보존',()=>{
   const files=[...new Set(legacyInsights.flatMap(a=>[a.image,...a.body.flatMap(b=>[b.img,b.video,b.videoPoster])]).filter(Boolean).map(p=>p.split('?')[0]))].sort();

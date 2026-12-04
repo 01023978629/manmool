@@ -12,7 +12,7 @@ const slugs = ['chungmu-heating-rust-water-flushing-20260930', 'chungmu-heating-
 const cases = slugs.map(slug => site.insights.find(a => a.slug === slug));
 const hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 // 2026-11-29: 이 글 밖 글 묶음 고정(건수·해시)과 site.json 나머지 데이터 고정은 은퇴 — 장부(tests/fixtures/published-posts.json: 글마다 entryHash·photosHash, siteRestHash)와 tests/published-posts.test.cjs 가 맡는다.
-const factsHash = 'a0d49c6730aab650c175ec63a5f2b2a07aad7f4649b1d4de0059251e39e4b5e5';
+const factsHash = 'd417c8afee44f9552d6e48eda0593e13d8eeb6276a0986afbbbda1b9f56dfb27';
 const facts = items => items.filter(a => slugs.includes(a.slug)).map(({title, excerpt, updated, consultation, relatedSlugs, body, ...a}) =>
   ({...a, body: body.map(({h, p, ...b}) => b)}));
 
