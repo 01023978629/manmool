@@ -4,6 +4,19 @@
 > 2026-09-06 확인: 공개 배포는 `scripts/build-pages-artifact.mjs`가 만든 `_site` 허용목록을 사용한다.
 > 아래 2026-08-10 상태·커밋·검사 개수는 과거 기록이다. 작업 전 최신 `origin/main`과 배포 결과를 확인한다.
 
+## 2026-12-04 문의 재전송 세대 분리 · 관리사무소 신청의 늦은 응답 막기 (`claude/office-pilot-late-order-20261204`)
+
+코덱스가 12/3 만든 변경(`Documents\Codex\2026-12-03\wpal` — `manmool-inquiry-retry.patch`·office-pilot 수정)에 클로드가 시험을 더해 올린다(대표 '마무리 너가 해줘'). **병합하면 바로 공개된다.**
+
+- `js/lead-transport.js` `retryLatest` — 진행 중 재전송을 세대별 Promise 로 나눈다(`retryInFlightByGeneration`). 이전 세대 재전송 중 새 세대 재전송은 따로 시작하고, 이전 세대의 늦은 성공은 `stale`.
+- `js/office-pilot.js` — 신청마다(입력 오류로 끝나도) `attempt` 를 올리고 모든 응답·복사 결과를 `isActiveFailure(attempt, generation)` 로 확인한다. 새 신청이 시작되면 이전 실패 기록을 지운다(`clearFailure`).
+  전송 중 다시 제출은 무시하고 [다시 시도]는 처리하는 동안 잠근다. 접수번호 형식(`/^LD-\d{8}-\d{4,6}$/`)·직접 연락(전화·문자·내용 복사) 안내는 그대로.
+- 시험: `tests/lead-transport.test.cjs`(세대별 재전송 Promise) · `tests/inquiry-receipt.e2e.cjs`(A 응답이 먼저) · 새 `tests/office-pilot-late-order.e2e.cjs`
+  (B 먼저 접수 뒤 A 늦은 응답, B 입력 오류 중 A 늦은 응답 × 성공·실패 — 옛 office-pilot.js 에서 4/4 실패 확인). 새 파일은 deploy-pages.yml 문의 시험 목록에 넣었다.
+- 캐시 표시: `lead-transport.js`·`office-pilot.js` 를 `?v=20261204-retrygen1` 로(admin·index·lead-inbox·leak·office·review) — `tests/revenue-conversion.e2e.cjs` 고정값·변형 시험도 같이.
+- 알아 둘 점: B 가 시작되면 A 재전송이 실제로 접수함에 들어가도 화면은 그 결과를 무시한다 — 접수함에 A·B 두 줄이 생길 수 있다(대표가 보고 정리).
+- 같은 날 제미나이가 낸 시험 설계(`office-pilot.html`·`#officePilotSuccess` 같은 없는 화면 이름, config 를 안 바꿔 라이브 접수함으로 갈 수 있는 구조)는 쓰지 않았다.
+
 ## 2026-11-30 신뢰·정합성 정리 (대표 승인, `claude/site-trust-cleanup`)
 
 공개 사이트가 실제로 하지 않는 일을 약속하던 문구·화면을 실제 운영에 맞췄다. **병합하면 바로 공개된다.**
