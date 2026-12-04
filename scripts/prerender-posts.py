@@ -227,30 +227,43 @@ def case_group(a):
     return 'interior'
 
 
+def parse_rss_day(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.strptime(value.strip(), '%Y-%m-%d')
+    except ValueError:
+        return None
+
+
+def article_iso_date(article):
+    """유효한 수정일을 우선하고, 없으면 발행일을 정규화된 ISO 날짜로 돌려준다."""
+    for value in (article.get('updated'), article.get('date')):
+        day = parse_rss_day(value)
+        if day is not None:
+            return day.date().isoformat()
+    return None
+
+
 def rss_date(value):
     """site.json 날짜를 RSS 2.0이 요구하는 RFC 2822 날짜로 바꾼다."""
-    try:
-        day = datetime.strptime(str(value or ''), '%Y-%m-%d')
-    except ValueError:
-        day = datetime.now(timezone(timedelta(hours=9))).replace(tzinfo=None)
-    return format_datetime(day.replace(tzinfo=timezone(timedelta(hours=9))))
+    kst = timezone(timedelta(hours=9))
+    day = parse_rss_day(value)
+    return format_datetime(day.replace(tzinfo=kst) if day is not None else datetime.now(kst))
 
 
 def latest_article_date(insights):
     """공개 글의 수정일(없으면 발행일) 중 가장 최근의 유효한 ISO 날짜를 고른다."""
     values = []
     for article in insights:
-        value = str(article.get('updated') or article.get('date') or '')
-        try:
-            datetime.strptime(value, '%Y-%m-%d')
-        except ValueError:
-            continue
-        values.append(value)
+        day = article_iso_date(article)
+        if day:
+            values.append(day)
     return max(values) if values else None
 
 
-def write_rss(insights):
-    """네이버가 새 인사이트 글을 발견할 수 있도록 RSS 2.0 피드를 만든다."""
+def rss_markup(insights):
+    """네이버가 새 인사이트 글을 발견할 수 있도록 RSS 2.0 XML 문자열을 만든다."""
     items = []
     # Keep the public archive discoverable as new cases arrive; callers pass only published entries.
     for a in insights:
@@ -264,8 +277,8 @@ def write_rss(insights):
             f'      <pubDate>{rss_date(a.get("date"))}</pubDate>\n'
             '    </item>')
     freshness = latest_article_date(insights)
-    built = rss_date(freshness) if freshness else format_datetime(datetime.now(timezone(timedelta(hours=9))))
-    feed = f'''<?xml version="1.0" encoding="UTF-8"?>
+    built = rss_date(freshness)
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>만물인테리어 인사이트</title>
@@ -278,6 +291,11 @@ def write_rss(insights):
   </channel>
 </rss>
 '''
+
+
+def write_rss(insights):
+    """네이버가 새 인사이트 글을 발견할 수 있도록 RSS 2.0 피드를 만든다."""
+    feed = rss_markup(insights)
     path = os.path.join(ROOT, 'rss.xml')
     with open(path, 'w', encoding='utf-8') as f:
         f.write(feed)

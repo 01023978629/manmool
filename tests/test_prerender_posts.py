@@ -429,5 +429,72 @@ class SitemapTests(unittest.TestCase):
         self.assertEqual(PRERENDER.update_sitemap(src, insights, pages, carded), src)
 
 
+class RssDateTests(unittest.TestCase):
+    """RSS 날짜 선택: 잘못된 updated 는 건너뛰고 유효한 date 를 쓰며, 정규화된 ISO 로 비교한다."""
+
+    def test_malformed_updated_falls_back_to_valid_date(self):
+        article = {
+            'slug': 'case-a',
+            'title': '제목 A',
+            'excerpt': '요약 A',
+            'date': '2026-11-20',
+            'updated': '2026-02-30',
+        }
+        other = {
+            'slug': 'case-b',
+            'title': '제목 B',
+            'excerpt': '요약 B',
+            'date': '2026-11-10',
+            'updated': 'not-a-date',
+        }
+        self.assertEqual(PRERENDER.article_iso_date(article), '2026-11-20')
+        self.assertEqual(PRERENDER.article_iso_date(other), '2026-11-10')
+        self.assertEqual(PRERENDER.latest_article_date([article, other]), '2026-11-20')
+        feed = PRERENDER.rss_markup([article, other])
+        self.assertIn('<lastBuildDate>Fri, 20 Nov 2026 00:00:00 +0900</lastBuildDate>', feed)
+        self.assertIn('<pubDate>Fri, 20 Nov 2026 00:00:00 +0900</pubDate>', feed)
+        self.assertIn('<pubDate>Tue, 10 Nov 2026 00:00:00 +0900</pubDate>', feed)
+
+    def test_valid_updated_outranks_date_and_compares_normalized_iso(self):
+        updated_case = {
+            'slug': 'old-updated',
+            'title': '수정 글',
+            'excerpt': '요약',
+            'date': '2026-11-01',
+            'updated': '2026-11-25',
+        }
+        unpadded_case = {
+            'slug': 'unpadded',
+            'title': '한 자리 월일',
+            'excerpt': '요약',
+            'date': ' 2026-9-5 ',
+        }
+        newer_case = {
+            'slug': 'newer',
+            'title': '최신 발행',
+            'excerpt': '요약',
+            'date': '2026-11-10',
+        }
+        self.assertEqual(PRERENDER.article_iso_date(updated_case), '2026-11-25')
+        self.assertEqual(PRERENDER.article_iso_date(unpadded_case), '2026-09-05')
+        self.assertEqual(PRERENDER.latest_article_date([unpadded_case, newer_case]), '2026-11-10')
+        self.assertEqual(PRERENDER.latest_article_date([newer_case, updated_case, unpadded_case]), '2026-11-25')
+        feed = PRERENDER.rss_markup([newer_case, updated_case, unpadded_case])
+        self.assertIn('<lastBuildDate>Wed, 25 Nov 2026 00:00:00 +0900</lastBuildDate>', feed)
+        self.assertIn('<pubDate>Sun, 01 Nov 2026 00:00:00 +0900</pubDate>', feed)
+        self.assertIn('<pubDate>Tue, 10 Nov 2026 00:00:00 +0900</pubDate>', feed)
+        self.assertIn('<pubDate>Sat, 05 Sep 2026 00:00:00 +0900</pubDate>', feed)
+
+    def test_invalid_dates_do_not_override_latest_valid_day(self):
+        articles = [
+            {'date': '2026-12-32', 'updated': 20261231},
+            {'date': '2026-9-5', 'updated': '2026-10-2'},
+            {'date': '2026-10-11', 'updated': None},
+        ]
+        self.assertIsNone(PRERENDER.article_iso_date(articles[0]))
+        self.assertIsNone(PRERENDER.latest_article_date(articles[:1]))
+        self.assertEqual(PRERENDER.latest_article_date(articles), '2026-10-11')
+
+
 if __name__ == '__main__':
     unittest.main()
