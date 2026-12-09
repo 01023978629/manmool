@@ -81,8 +81,25 @@ async function contextFor(t,options={}){
   context.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
   t.after(async()=>{await context.close();assert.deepEqual(errors,[]);});return context;
 }
+// 스타일시트와 글꼴이 실제로 적용된 뒤에 잰다.
+// 2026-12-10: 게이트 실패(run 48074993185 · 이 파일 104행 — 320px·JavaScript 꺼짐)를 재현해 보니
+// 31개 글 모두 스타일이 붙으면 scrollWidth=320(=innerWidth)으로 넘침이 없다. 화면은 여백 없이 정확히 320 에 맞춰 놓여 있어
+// (가장 긴 제목 낱말이 254~270px, 쓸 수 있는 폭 약 272px) 글꼴이 늦게/다른 판으로 그려진 순간을 재면 1~2px 넘침이 날 수 있다.
+// 그래서 넘침을 재기 전에 스타일시트 적용과 글꼴 준비(document.fonts.ready)를 기다린다. 넘침 기준(innerWidth+1)은 그대로다.
+async function waitStylesApplied(page){
+  for(let i=0;i<400;i++){
+    let ok=true;try{ok=await page.evaluate(()=>{
+      const links=[...document.querySelectorAll('link[rel="stylesheet"]')],sheets=[...document.styleSheets];
+      return sheets.length>=links.length&&sheets.every(s=>{try{return s.cssRules.length>0;}catch(_){return true;}});
+    });}catch(_){ok=false;}
+    if(ok)break;
+    if(i===399)throw new Error('스타일시트가 10초 안에 적용되지 않았습니다');
+    await new Promise(r=>setTimeout(r,25));
+  }
+  try{await page.evaluate(()=>document.fonts&&document.fonts.ready?document.fonts.ready.then(()=>true):true);}catch(_){}
+}
 async function check(page,a){
-  await page.locator('.post-title').waitFor();assert.equal(await page.locator('.post-title').innerText(),a.title);
+  await page.locator('.post-title').waitFor();await waitStylesApplied(page);assert.equal(await page.locator('.post-title').innerText(),a.title);
   assert.equal(await page.locator('.post-summary').count(),1);
   assert.ok((await page.locator('.post-cta-prep').innerText()).includes(a.consultation.photos));
   assert.ok((await page.locator('.post-cta-scope').innerText()).includes(a.consultation.scope));
@@ -93,7 +110,16 @@ async function check(page,a){
   const photos=await page.locator('.post-body figure img').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('src').replace(/^\.\.\//,'')));
   assert.deepEqual(photos,a.body.filter(b=>b.img).map(b=>b.img));
   assert.equal(await page.locator('.post-body video').count(),a.body.filter(b=>b.video).length);
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  // 가로 넘침 — 넘칠 때만 넘친 요소를 함께 남긴다(다음에 같은 자리에서 실패하면 어느 요소인지 바로 보이게).
+  const overflow=await page.evaluate(()=>{
+    const w=innerWidth;
+    if(document.documentElement.scrollWidth<=w+1)return null;
+    const wide=[...document.querySelectorAll('body *')].map(el=>({el,box:el.getBoundingClientRect()}))
+      .filter(x=>x.box.width>0&&x.box.right>w+1).sort((a,b)=>b.box.right-a.box.right).slice(0,4)
+      .map(x=>({tag:x.el.tagName.toLowerCase(),cls:String(x.el.className||'').slice(0,40),right:Math.round(x.box.right),width:Math.round(x.box.width)}));
+    return {scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,innerWidth:w,wide};
+  });
+  assert.equal(overflow,null,a.slug+' 가로 넘침: '+JSON.stringify(overflow));
 }
 test('31개 사례의 정적·동적 62경로: 요약·상담·관련 글·사진·영상',{timeout:180000},async t=>{
   const context=await contextFor(t),page=await context.newPage();
