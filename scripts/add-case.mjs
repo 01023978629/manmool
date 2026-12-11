@@ -259,7 +259,7 @@ function summarize(files) {
   const groups = new Map();
   for (const f of files) {
     const key = f.startsWith('assets/cases/resized/') ? 'assets/cases/resized/ (축소본)' : f.startsWith('assets/') ? 'assets/ (사진)'
-      : f.startsWith('posts/') ? 'posts/ (글 쪽)' : f.startsWith('area/') ? 'area/ (구별 쪽)' : f;
+      : f.startsWith('posts/') ? 'posts/ (글 쪽)' : f.startsWith('area/') ? 'area/ (구별 쪽)' : f.startsWith('topic/') ? 'topic/ (주제별 쪽)' : f;
     groups.set(key, (groups.get(key) || 0) + 1);
   }
   return [...groups].map(([k, n]) => (n > 1 || k.endsWith(')') ? `${k} ${n}개` : k));

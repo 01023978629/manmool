@@ -1,0 +1,6 @@
+{
+  "_": "주제별 현장 기록 쪽(topic/<slug>.html) 표 — scripts/prerender-posts.py 가 읽고 scripts/ensure-topic-pages.mjs 가 지킨다. 공개된 실제 사례 가운데 제목(in 에 place 가 있으면 장소 이름도)에 word 가 글자 그대로 있는 글만 모은다. 사례 3건 이상인 주제만 쪽이 생긴다. docs/topic-pages-20261211.md",
+  "rain-pipe": { "label": "우수관", "word": "우수관", "in": ["title"], "kind": "work" },
+  "waterproof": { "label": "방수", "word": "방수", "in": ["title"], "kind": "work" },
+  "sejong": { "label": "세종", "word": "세종", "in": ["title", "place"], "kind": "place" }
+}

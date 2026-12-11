@@ -41,6 +41,8 @@ export const PUBLIC_TREE_RULES = new Map([
   ['css', /\.css$/i],
   ['designs', /\.html$/i],
   ['posts', /\.html$/i],
+  // 2026-12-11: topic/ = 주제별 현장 기록 쪽(우수관·방수·세종 — scripts/prerender-posts.py 생성, scripts/ensure-topic-pages.mjs 검사).
+  ['topic', /\.html$/i],
 ]);
 export const PORTAL_PUBLIC_FILES = Object.freeze([
   'office-api.json', 'office-request.html', 'css/office-request.css',

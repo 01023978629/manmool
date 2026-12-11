@@ -4,6 +4,20 @@
 > 2026-09-06 확인: 공개 배포는 `scripts/build-pages-artifact.mjs`가 만든 `_site` 허용목록을 사용한다.
 > 아래 2026-08-10 상태·커밋·검사 개수는 과거 기록이다. 작업 전 최신 `origin/main`과 배포 결과를 확인한다.
 
+## 2026-12-11 주제별 현장 기록 쪽 — 우수관·방수·세종 (`claude/topic-pages-20261211`)
+
+대표 요청('공정별·세종 모아 보기 페이지'). 자세한 기준·검사·변이 표는 `docs/topic-pages-20261211.md`. **병합하면 바로 공개된다.** 이 가지는 아래 홈 '최근 현장 기록' 가지 위에 얹었다(같은 생성기·시험 자리).
+
+- `topic/rain-pipe.html`(우수관 24건)·`topic/waterproof.html`(방수 18건)·`topic/sejong.html`(세종 6건) — `prerender-posts.py` 생성물. 정본은 `scripts/post-topics.json`
+  `{slug: {label, word, in, kind}}`. **공개된 실제 사례 가운데 제목(세종은 장소 이름도)에 그 낱말이 글자로 있는 글만** 모은다(본문·분류로는 넣지 않는다 — 짐작 금지). 사례 3건 이상인 주제만 쪽이 생긴다.
+- 꼴·CSS 는 구별 쪽(`area/`)과 같다 — `area_html` 의 틀을 `collection_page_html` 로 떼어 같이 쓴다(구별 쪽 4장은 글자 그대로). 새 CSS·캐시 표시 변경 없음.
+- 길: `blog.html` 목록 머리의 '공정·지역 모아 보기' 줄(구별 기록 줄 아래), `sitemap.xml` 3줄(lastmod = 그 주제 사례 최신 수정일 — 생성기가 맞춘다). 글 쪽(`posts/`)과 `index.html`·`leak.html` 은 고치지 않았다.
+- `PUBLIC_TREE_RULES` `topic`, 사이트 무결성·아이콘·업체 신원·문의 출처 검사가 `topic/` 도 본다. 새 검사 `scripts/ensure-topic-pages.mjs`, `tests/test_prerender_posts.py` `TopicPageTests` 5건 · `SitemapTests` 1건.
+  워크플로는 고치지 않았다 — 생성물 비교 줄에 `topic/` 은 없지만 `ensure-topic-pages`(쪽 목록·카드·sitemap·블로그 링크)와 `TopicPageTests`(쪽 파일 = 생성기 결과)가 본다.
+- **사례를 올릴 때 달라진 점:** 제목에 '우수관'·'방수'·'세종' 이 있는 사례를 올리면 그 `topic/` 쪽·`blog.html` 건수·`sitemap.xml` 그 줄이 함께 바뀐다(`add-case.mjs` 가 생성기를 돌린다 — 바뀐 파일을 그대로 커밋).
+  이 변경이 병합되기 전 `main` 에서 가지를 딴 사례 PR 은 병합 전에 최신 `main` 을 받아 `python3 scripts/prerender-posts.py` 를 한 번 더 돌린다.
+- 못 본 것: 이 작업 환경에는 브라우저가 없어 화면을 직접 보지 못했다 — 화면 시험은 PR 의 CI(Playwright)가 돌린다. 주제 이름·더할 주제는 대표 확인.
+
 ## 2026-12-11 홈 '최근 현장 기록' 칸 — 새 사례가 홈에 자동으로 뜬다 (`claude/home-latest-cases-20261211`)
 
 대표 요청('홈 최신 사례 자동 표시'). 홈의 실제 사례는 손으로 적은 글 링크 3건(`#serviceCases`)과 옛 카드 3장(`#actualWorkGrid`)뿐이라 12월 사례 9편이 홈에 없었다. **병합하면 바로 공개된다.**
@@ -584,7 +598,7 @@ for f in scripts/ensure-*.mjs; do node "$f" >/dev/null 2>&1 || echo "FAIL $f"; d
 
 | 고칠 곳 | 안 고치면 |
 |---|---|
-| `python3 scripts/prerender-posts.py` | `posts/*.html`·`blog.html`·`rss.xml`·`data/leak-case-index.json`·누수 카드 칸·`area/`·`sitemap.xml`(글 줄·blog/leak/구별 쪽·홈 `<lastmod>`)·(2026-12-11) `index.html` 의 '최근 현장 기록' 칸 이 안 맞는다. CI 첫 단계가 `git diff --exit-code` 로 막는다 |
+| `python3 scripts/prerender-posts.py` | `posts/*.html`·`blog.html`·`rss.xml`·`data/leak-case-index.json`·누수 카드 칸·`area/`·`sitemap.xml`(글 줄·blog/leak/구별 쪽·홈 `<lastmod>`)·(2026-12-11) `index.html` 의 '최근 현장 기록' 칸·`topic/`(주제별 쪽)·`sitemap.xml` 의 주제별 쪽 줄 이 안 맞는다. CI 첫 단계가 `git diff --exit-code` 로 막는다 |
 | `python3 scripts/prerender-designs.py` | 시안의 `tip`·`trendLabel` 을 고쳤다면 `designs/*.html` 8장이 옛 글을 들고 남는다. CI `Verify generated designs are current` 단계(`git diff --exit-code -- designs`, 2026-10-23 추가 — 그 전에는 CI 가 이 생성기를 돌리지 않아 잡지 못했다)가 잡는다 |
 | 장부 `tests/fixtures/published-posts.json` 한 줄 | `tests/published-posts.test.cjs` 가 "공개 글인데 장부에 없다" 로 막는다(add-case 가 쓴다 — 고친 글은 `--rehash`) |
 | (2026-11-25) 글에 '대전 ○구' 를 적었으면 `scripts/post-areas.json` | `ensure-area-pages` 가 "post-areas.json 에 없다" 로 막는다(add-case 가 글자로 확인되는 구·동만 등록한다) |
