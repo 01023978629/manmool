@@ -389,6 +389,75 @@ class LeakCardTests(unittest.TestCase):
         self.assertEqual(PRERENDER.leak_card_html({}, {'html': ['  <article>', '  </article>']}), '  <article>\n  </article>\n')
 
 
+class HomeLatestTests(unittest.TestCase):
+    """2026-12-11: index.html #realWork 의 '최근 현장 기록' 칸은 생성물(site.json 의 최근 인테리어 현장 기록)."""
+
+    def article(self, slug, date, **extra):
+        a = {'slug': slug, 'date': date, 'service': 'interior', 'category': '욕실', 'title': f'{slug} 제목｜한 줄 & 요약',
+             'excerpt': '소개 글', 'image': f'assets/cases/{slug}-01.jpg', 'imageAlt': '표지 "설명"',
+             'caseSummary': {'site': 's'}, 'place': {'name': f'{slug} 장소'}}
+        a.update(extra)
+        return a
+
+    def test_plan_takes_the_latest_interior_case_per_place(self):
+        same = {'name': '대전 서구 시험동 합성아파트'}
+        insights = [
+            self.article('leak', '2026-12-11', service='leak'),
+            self.article('guide', '2026-12-11', category='인테리어 공정 가이드'),
+            self.article('no-summary', '2026-12-11', caseSummary=None),
+            self.article('no-photo', '2026-12-11', image=''),
+            self.article('svg-cover', '2026-12-11', image='assets/img/cover.svg'),
+            self.article('a-3', '2026-12-10', place=same),
+            self.article('a-2', '2026-12-09', place=same),
+            self.article('b-1', '2026-12-07'),
+            self.article('no-place', '2026-12-05', place=None),
+            self.article('a-1', '2026-12-04', place=same),
+            self.article('c-1', '2026-12-01'),
+        ]
+        self.assertEqual([a['slug'] for a in PRERENDER.home_latest_plan(insights)], ['a-3', 'b-1', 'no-place'])
+        self.assertEqual([a['slug'] for a in PRERENDER.home_latest_plan(insights[:8])], ['a-3', 'b-1'])
+        self.assertEqual(PRERENDER.home_latest_plan(insights[:5]), [])
+        self.assertEqual(PRERENDER.HOME_LATEST_COUNT, 3)
+
+    def test_card_uses_only_words_from_the_post_and_escapes_them(self):
+        card = PRERENDER.home_latest_card_html(self.article('new-a', '2026-12-10'))
+        self.assertTrue(card.startswith('            <a class="real-work-card" href="posts/new-a.html">\n'))
+        self.assertIn('<img src="assets/cases/new-a-01.jpg"', card)
+        self.assertIn(' alt="표지 &quot;설명&quot;" />', card)
+        self.assertIn('<em>실제 현장 · 2026-12-10</em>', card)
+        self.assertIn('<strong>new-a 제목</strong><small>한 줄 &amp; 요약</small><b>현장 기록 보기 →</b>', card)
+        plain = PRERENDER.home_latest_card_html(self.article('new-b', '2026-12-10', title='칸 없는 제목'))
+        self.assertIn('<strong>칸 없는 제목</strong><small>소개 글</small>', plain)
+        self.assertEqual(PRERENDER.home_latest_fields({'title': '앞｜가운데｜뒤'}), {'title': '앞', 'desc': '가운데｜뒤'})
+
+    def test_markup_wraps_cards_between_markers_and_hides_an_empty_block(self):
+        plan = [self.article('new-a', '2026-12-10'), self.article('new-b', '2026-12-07')]
+        html = PRERENDER.home_latest_markup(plan)
+        self.assertTrue(html.startswith(PRERENDER.HOME_LATEST_START))
+        self.assertTrue(html.endswith(PRERENDER.HOME_LATEST_END))
+        self.assertEqual(html.count('class="real-work-card"'), 2)
+        self.assertEqual(html.count('class="real-work-photo"'), html.count('실제 현장 ·'))  # scripts/ensure-promo-pages.mjs 가 세는 짝
+        self.assertLess(html.index('posts/new-a.html'), html.index('posts/new-b.html'))
+        self.assertIn('<div class="real-work-latest" id="latestCases">', html)
+        self.assertIn('href="blog.html?category=interior"', html)
+        empty = PRERENDER.home_latest_markup([])
+        self.assertIn('<div class="real-work-latest" id="latestCases" hidden>', empty)
+        self.assertNotIn('real-work-card', empty)
+
+    def test_current_repository_home_block_is_already_up_to_date(self):
+        site = __import__('json').loads((ROOT / 'data' / 'site.json').read_text(encoding='utf-8'))
+        insights = sorted([a for a in site['insights'] if a.get('published', True) is not False],
+                          key=lambda a: str(a.get('date') or ''), reverse=True)
+        src = (ROOT / 'index.html').read_text(encoding='utf-8')
+        start = src.find(PRERENDER.HOME_LATEST_START)
+        end = src.find(PRERENDER.HOME_LATEST_END, start)
+        self.assertTrue(0 <= start < end)
+        self.assertEqual(src.count(PRERENDER.HOME_LATEST_START), 1)
+        self.assertEqual(src[start:end + len(PRERENDER.HOME_LATEST_END)], PRERENDER.home_latest_markup(PRERENDER.home_latest_plan(insights)))
+        self.assertLess(src.find('id="realWork"'), start)
+        self.assertLess(end, src.find('id="actualWorkGrid"'))
+
+
 class SitemapTests(unittest.TestCase):
     """2026-11-29: sitemap.xml 의 글·목록·구별 쪽 줄은 생성기가 맞춘다(다른 줄은 그대로)."""
 
@@ -418,6 +487,18 @@ class SitemapTests(unittest.TestCase):
         self.assertNotIn('retired', out)
         self.assertEqual(PRERENDER.update_sitemap(out, insights, area_pages, [insights[1]]), out)  # 다시 돌려도 같다
 
+    def test_home_line_follows_the_latest_home_card_but_never_moves_back(self):
+        def src(day):
+            return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                    + self.block('', day, '1.0') + self.block('blog.html', '2026-11-01', '0.8')
+                    + self.block('posts/old-b.html', '2026-11-10') + '</urlset>\n')
+        insights = [{'slug': 'old-b', 'date': '2026-11-10', 'updated': '2026-11-25'}]
+        home_line = lambda out: out.split(f'<loc>{self.BASE}/</loc>\n    <lastmod>')[1][:10]
+        self.assertEqual(home_line(PRERENDER.update_sitemap(src('2026-08-10'), insights, [], [], home=insights)), '2026-11-25')
+        self.assertEqual(home_line(PRERENDER.update_sitemap(src('2026-12-01'), insights, [], [], home=insights)), '2026-12-01')  # 더 늦은 값은 그대로
+        self.assertEqual(home_line(PRERENDER.update_sitemap(src('2026-08-10'), insights, [], [], home=[])), '2026-08-10')  # 카드가 없으면 그대로
+        self.assertEqual(home_line(PRERENDER.update_sitemap(src('2026-08-10'), insights, [], [])), '2026-08-10')
+
     def test_current_repository_sitemap_is_already_up_to_date(self):
         site = __import__('json').loads((ROOT / 'data' / 'site.json').read_text(encoding='utf-8'))
         insights = sorted([a for a in site['insights'] if a.get('published', True) is not False],
@@ -426,7 +507,8 @@ class SitemapTests(unittest.TestCase):
         pages = PRERENDER.area_pages_for(insights, areas)
         carded = PRERENDER.leak_card_plan(insights, PRERENDER.load_leak_cards())
         src = (ROOT / 'sitemap.xml').read_text(encoding='utf-8')
-        self.assertEqual(PRERENDER.update_sitemap(src, insights, pages, carded), src)
+        home = PRERENDER.home_latest_plan(insights)
+        self.assertEqual(PRERENDER.update_sitemap(src, insights, pages, carded, home), src)
 
 
 class RssDateTests(unittest.TestCase):

@@ -7,6 +7,7 @@
 //   ② 내용 규칙(scripts/lib/case-checks.cjs): 모든 공개 글에 동·호수·전화·주소·좌표·협력사 이름·과장 표현 없음, 사진 EXIF·크기, 설명·캡션, 관련 글…
 //      글별 대표 지시와 옛 글 예외는 scripts/post-rules.json — 예외는 정말 필요한 것만(고친 글은 예외를 지운다).
 //   ③ 생성물: 모든 공개 글이 글 쪽·목록·RSS·sitemap·누수 색인·누수 쪽 카드·구별 쪽에 규칙대로 있고, 내린 글의 옛 주소는 어디에도 없다.
+//      홈(index.html) '최근 현장 기록' 칸도 생성물이다(2026-12-11) — 인테리어 현장 기록 가운데 장소마다 가장 최근 한 편씩.
 //      대표 사례·lastmod·카드 수·카드 자리는 숫자로 못 박지 않고 규칙으로 계산해 본다.
 // 새 사례를 올려도(node scripts/add-case.mjs) 이 파일은 고치지 않는다. 공개 글 내용만 보고 바깥에 쓰지 않는다.
 const { test } = require('node:test');
@@ -40,6 +41,10 @@ const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt
 /* ── 생성물 읽기 ─────────────────────────────────────────────────────────── */
 const blog = read('blog.html'), rss = read('rss.xml'), leak = read('leak.html'), sitemap = read('sitemap.xml');
 const leakIndex = JSON.parse(read('data/leak-case-index.json'));
+const home = read('index.html');
+const HOME_START = '<!-- home-latest-cases:start', HOME_END = '<!-- home-latest-cases:end -->';
+const homeBlock = (html) => { const s = html.indexOf(HOME_START), e = html.indexOf(HOME_END); return s < 0 || e < s ? '' : html.slice(s, e); };
+const homeCards = (html) => [...homeBlock(html).matchAll(/<a class="real-work-card" href="posts\/([^"]+)\.html">[\s\S]*?<\/a>/g)].map((m) => ({ slug: m[1], html: m[0] }));
 const areaFiles = fs.readdirSync(path.join(root, 'area')).filter((f) => f.endsWith('.html')).map((f) => 'area/' + f);
 const areaHtml = Object.fromEntries(areaFiles.map((f) => [f, read(f)]));
 const casesSection = (() => { const s = leak.search(/<section\b[^>]*\bid="cases"/); return s < 0 ? '' : leak.slice(s, leak.indexOf('</section>', s)); })();
@@ -347,7 +352,95 @@ test('누수 쪽 카드: 공개 누수 글마다 한 장(옛 예외만 빼고), 
   assert.equal(planNew.indexOf('synthetic-leak-20261126'), plan.findIndex((s) => bySlug.get(s).date < '2026-11-26'));
 });
 
-test('sitemap: 모든 공개 글 주소(수정일 이상), 내린 글·옛 주소 없음, 목록·누수 쪽·구별 쪽 lastmod 는 규칙대로', () => {
+/* 홈 '최근 현장 기록' 칸 — 생성기(scripts/prerender-posts.py home_latest_*)가 그린 카드를 규칙으로 다시 계산해 본다. */
+const homePlace = (a) => String((a.place && a.place.name) || '').trim() || `slug:${a.slug}`;
+const homeEligible = (a) => C.isCase(a) && C.caseGroup(a) === 'interior' && /^assets\/cases\/[A-Za-z0-9._-]+\.jpg$/.test(String(a.image || ''));
+function homeProblems(html, insights) {
+  const out = [];
+  const pub = C.sortedPublished(insights);
+  const by = new Map(pub.map((a) => [a.slug, a]));
+  const count = (needle) => html.split(needle).length - 1;
+  if (count(HOME_START) !== 1 || count(HOME_END) !== 1) return ['index.html 에 home-latest-cases 시작·끝 표시가 한 번씩 있어야 한다'];
+  const start = html.indexOf(HOME_START);
+  // 칸은 #realWork 안, 관리자 화면이 고치는 옛 카드(id="actualWorkGrid") 앞이다 — 두 묶음이 섞이지 않는다.
+  if (!(html.indexOf('id="realWork"') >= 0 && html.indexOf('id="realWork"') < start && start < html.indexOf('id="actualWorkGrid"'))) out.push('칸이 #realWork 안, actualWorkGrid 앞에 있지 않다');
+  const block = homeBlock(html);
+  const cards = homeCards(html);
+  const plan = C.homeLatestPlan(insights);
+  if (JSON.stringify(cards.map((c) => c.slug)) !== JSON.stringify(plan)) out.push(`카드가 규칙과 다르다 — 홈 ${cards.map((c) => c.slug).join(', ') || '없음'} · 규칙 ${plan.join(', ') || '없음'}`);
+  if (count('class="real-work-card"') - (html.slice(html.indexOf('id="actualWorkGrid"')).split('class="real-work-card"').length - 1) !== cards.length) out.push('칸 안에 읽지 못한 카드가 있다');
+  if (/id="latestCases" hidden>/.test(block) !== (plan.length === 0)) out.push('붙일 글이 없을 때만 칸을 숨긴다');
+  if (!block.includes('<a class="service-case-link" href="blog.html?category=interior">')) out.push('인테리어 사례 목록으로 가는 링크가 없다');
+  const places = new Set();
+  for (const card of cards) {
+    const a = by.get(card.slug);
+    if (!a) { out.push(`${card.slug}: 공개 글이 아니다`); continue; }
+    if (!homeEligible(a)) out.push(`${a.slug}: 인테리어 현장 기록(사례 요약·사례 사진)이 아니다`);
+    if (places.has(homePlace(a))) out.push(`${a.slug}: 같은 장소 카드가 두 장이다`);
+    places.add(homePlace(a));
+    const title = String(a.title || '').trim();
+    const bar = title.indexOf('｜');
+    const head = (bar < 0 ? title : title.slice(0, bar)).trim() || title;
+    const desc = (bar < 0 ? '' : title.slice(bar + 1)).trim() || String(a.excerpt || '').trim();
+    const want = [`<img src="${esc(a.image)}" `, ` alt="${esc(a.imageAlt || a.title)}" />`, `<em>실제 현장 · ${esc(a.date)}</em>`, `<strong>${esc(head)}</strong><small>${esc(desc)}</small><b>현장 기록 보기 →</b>`];
+    for (const piece of want) if (!card.html.includes(piece)) out.push(`${a.slug}: 카드에 ${piece} 가 없다`);
+    if (!desc) out.push(`${a.slug}: 카드 작은 줄이 비었다`);
+  }
+  // 규칙을 다른 길로 한 번 더: 카드가 붙지 않은 자격 있는 글은 '같은 장소의 더 최근 카드가 있거나', '칸이 찼고 마지막 카드보다 최근이 아니다'.
+  const carded = cards.map((c) => by.get(c.slug)).filter(Boolean);
+  const last = carded.at(-1);
+  for (const a of pub.filter(homeEligible)) {
+    if (carded.includes(a)) continue;
+    const same = carded.find((c) => homePlace(c) === homePlace(a));
+    if (same ? String(same.date) < String(a.date) : !(carded.length === C.HOME_LATEST_COUNT && String(a.date) <= String(last.date))) out.push(`${a.slug}: 더 최근 현장 기록인데 홈 카드에 없다`);
+  }
+  return out;
+}
+
+test('홈 최근 현장 기록: 인테리어 현장 기록을 장소마다 가장 최근 한 편씩, 카드 내용은 글과 같다', () => {
+  assert.deepEqual(homeProblems(home, site.insights), []);
+  const plan = C.homeLatestPlan(site.insights);
+  assert.equal(plan.length, Math.min(C.HOME_LATEST_COUNT, new Set(published.filter(homeEligible).map(homePlace)).size));
+  for (const slug of plan) assert.ok(read(`posts/${slug}.html`).length > 0, slug);
+});
+
+test('홈 최근 현장 기록 변이: 새 사례·같은 장소의 새 글은 카드를 바꾸고, 누수·안내·사진 없는 글·내린 글은 바꾸지 않는다', () => {
+  const plan = C.homeLatestPlan(site.insights);
+  const top = bySlug.get(plan[0]);
+  const after = (change) => { const s = structuredClone(site); change(s); return s; };
+  const newer = (extra) => ({ ...structuredClone(top), slug: 'synthetic-home-20991231', date: '2099-12-31', ...extra });
+  // 새 장소의 더 최근 현장 기록 → 맨 앞 카드가 되고, 홈은 생성기를 다시 돌리기 전까지 규칙과 어긋난다(CI 가 잡는다).
+  const fresh = after((s) => { s.insights.unshift(newer({ place: { name: '대전 시험구 합성동 새 장소' } })); });
+  assert.deepEqual(C.homeLatestPlan(fresh.insights), ['synthetic-home-20991231', ...plan.slice(0, C.HOME_LATEST_COUNT - 1)]);
+  assert.ok(homeProblems(home, fresh.insights).some((p) => /카드가 규칙과 다르다/.test(p)));
+  // 같은 장소의 더 최근 글 → 그 장소 카드만 새 글로 바뀐다(장수는 그대로).
+  const same = after((s) => { s.insights.unshift(newer({})); });
+  assert.deepEqual(C.homeLatestPlan(same.insights), ['synthetic-home-20991231', ...plan.slice(1)]);
+  // 장소 이름이 없는 글은 그 글 하나가 한 장소다.
+  const noPlace = after((s) => { s.insights.unshift(newer({ place: undefined })); });
+  assert.deepEqual(C.homeLatestPlan(noPlace.insights), ['synthetic-home-20991231', ...plan.slice(0, C.HOME_LATEST_COUNT - 1)]);
+  // 누수 글·안내 글·사례 요약 없는 글·사례 사진이 아닌 글·내린 글은 카드가 되지 않는다.
+  for (const extra of [{ service: 'leak' }, { category: '인테리어 공정 가이드' }, { caseSummary: undefined }, { caseSummary: {} }, { image: '' }, { image: 'assets/img/cover.svg' }, { published: false }]) {
+    const s = after((x) => { x.insights.unshift(newer({ place: { name: '대전 시험구 합성동 새 장소' }, ...extra })); });
+    assert.deepEqual(C.homeLatestPlan(s.insights), plan, JSON.stringify(extra));
+  }
+  // 홈 파일을 손으로 고치면 걸린다: 카드 순서·빠진 카드·날짜 꼬리표·제목·사진·표시.
+  const cards = homeCards(home);
+  const broken = (change, expected) => {
+    const problems = homeProblems(change(home), site.insights);
+    assert.ok(problems.some((p) => expected.test(p)), `${expected} 를 기대했는데: ${problems.join(' / ') || '없음'}`);
+  };
+  if (cards.length >= 2) broken((h) => h.replace(cards[0].html, '\u0000').replace(cards[1].html, cards[0].html).replace('\u0000', cards[1].html), /카드가 규칙과 다르다/);
+  broken((h) => h.replace(cards[0].html, ''), /카드가 규칙과 다르다/);
+  broken((h) => h.replace(`<em>실제 현장 · ${top.date}</em>`, '<em>실제 현장 · 2026-01-01</em>'), /실제 현장/);
+  broken((h) => h.replace(cards[0].html, cards[0].html.replace(/<strong>[^<]*<\/strong>/, '<strong>다른 제목</strong>')), /<strong>/);
+  broken((h) => h.replace(cards[0].html, cards[0].html.replace(`src="${esc(top.image)}"`, 'src="assets/cases/other.jpg"')), /<img src=/);
+  broken((h) => h.replace(HOME_END, ''), /표시가 한 번씩/);
+  broken((h) => h.replace('id="actualWorkGrid"', 'id="movedGrid"').replace('id="realWork"', 'id="actualWorkGrid" data-x="realWork"'), /actualWorkGrid 앞/);
+  broken((h) => h.replace('id="latestCases"', 'id="latestCases" hidden'), /숨긴다/);
+});
+
+test('sitemap: 모든 공개 글 주소(수정일 이상), 내린 글·옛 주소 없음, 목록·누수 쪽·구별 쪽·홈 lastmod 는 규칙대로', () => {
   const inMap = sitemapPosts();
   assert.equal(new Set(inMap).size, inMap.length);
   for (const a of published) {
@@ -358,6 +451,8 @@ test('sitemap: 모든 공개 글 주소(수정일 이상), 내린 글·옛 주�
   for (const slug of inMap) assert.ok(bySlug.has(slug), `sitemap 의 ${slug} 는 공개 글이 아니다`);
   assert.equal(sitemapLastmod('blog.html'), C.latestDay(published));
   assert.equal(sitemapLastmod('leak.html'), C.latestDay(C.leakCardPlan(site.insights, cardsData).map((s) => bySlug.get(s))));
+  // 홈 줄: '최근 현장 기록' 카드 글의 최신 날짜 이상(생성기는 올리기만 하고 내리지 않는다).
+  { const day = sitemapLastmod(''), cardDay = C.latestDay(C.homeLatestPlan(site.insights).map((s) => bySlug.get(s))); assert.ok(C.validDay(day) && (!cardDay || day >= cardDay), `홈 lastmod ${day} < ${cardDay}`); }
   for (const file of areaFiles) {
     const gu = { 'area/daejeon-jung-gu.html': '중구', 'area/daejeon-seo-gu.html': '서구', 'area/daejeon-yuseong-gu.html': '유성구', 'area/daejeon-daedeok-gu.html': '대덕구', 'area/daejeon-dong-gu.html': '동구' }[file];
     const items = published.filter((a) => C.isCase(a) && postAreas[a.slug] && postAreas[a.slug].gu === gu);
@@ -365,7 +460,7 @@ test('sitemap: 모든 공개 글 주소(수정일 이상), 내린 글·옛 주�
   }
 });
 
-test('내린 글의 옛 주소: 작은 이동 쪽(검색 제외)만 남고 목록·RSS·sitemap·색인·카드·구별 기록·다른 글 어디에도 없다', () => {
+test('내린 글의 옛 주소: 작은 이동 쪽(검색 제외)만 남고 목록·RSS·sitemap·색인·카드·홈·구별 기록·다른 글 어디에도 없다', () => {
   for (const [old, r] of Object.entries(redirects)) {
     assert.ok(!bySlug.has(old), old);
     const page = read(`posts/${old}.html`);
@@ -374,7 +469,7 @@ test('내린 글의 옛 주소: 작은 이동 쪽(검색 제외)만 남고 목�
     assert.ok(page.includes(`<meta http-equiv="refresh" content="0; url=${r.to}.html" />`), old);
     for (const s of [r.to, ...(r.also || [])]) assert.ok(page.includes(`<a href="${s}.html">${esc(bySlug.get(s).title)}</a>`), `${old} → ${s}`);
     assert.doesNotMatch(page, /<img|<script|assets\/cases/);
-    for (const file of ['blog.html', 'rss.xml', 'sitemap.xml', 'data/leak-case-index.json', 'leak.html', 'scripts/post-areas.json', ...areaFiles]) {
+    for (const file of ['blog.html', 'rss.xml', 'sitemap.xml', 'data/leak-case-index.json', 'leak.html', 'index.html', 'scripts/post-areas.json', ...areaFiles]) {
       assert.ok(!read(file).includes(old), `${file} 에 ${old}`);
     }
     for (const a of published) assert.ok(!read(`posts/${a.slug}.html`).includes(`${old}.html`), `${a.slug} 가 ${old} 로 잇는다`);

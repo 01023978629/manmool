@@ -4,6 +4,26 @@
 > 2026-09-06 확인: 공개 배포는 `scripts/build-pages-artifact.mjs`가 만든 `_site` 허용목록을 사용한다.
 > 아래 2026-08-10 상태·커밋·검사 개수는 과거 기록이다. 작업 전 최신 `origin/main`과 배포 결과를 확인한다.
 
+## 2026-12-11 홈 '최근 현장 기록' 칸 — 새 사례가 홈에 자동으로 뜬다 (`claude/home-latest-cases-20261211`)
+
+대표 요청('홈 최신 사례 자동 표시'). 홈의 실제 사례는 손으로 적은 글 링크 3건(`#serviceCases`)과 옛 카드 3장(`#actualWorkGrid`)뿐이라 12월 사례 9편이 홈에 없었다. **병합하면 바로 공개된다.**
+
+- `index.html` `#realWork` 안, 옛 카드 앞에 생성 칸을 넣었다 — `<!-- home-latest-cases:start … -->` 와 `<!-- home-latest-cases:end -->` 사이만 생성물이다(손으로 고치지 않는다).
+  제목 '최근 현장 기록' + 카드 3장(`.real-work-card` 그대로) + '인테리어 사례 모아보기 →'(`blog.html?category=interior`). 옛 카드 3장 위에는 작은 제목 '공정별 기록'(`.real-work-subhead`)을 붙였다.
+  옛 카드(`id="actualWorkGrid"`, 관리자 화면 `actualWork`)와 `#serviceCases` 링크 3건은 그대로다.
+- 규칙(`scripts/prerender-posts.py` `home_latest_plan` = `scripts/lib/case-checks.cjs` `homeLatestPlan`): 공개 글을 목록 순서(날짜 내림차순)로 보며
+  **인테리어 현장 기록**(사례 요약 있음 · 목록 묶음 `interior` · 표지가 `assets/cases/*.jpg`)을 **장소(`place.name`)마다 가장 최근 한 편씩, 3장**.
+  누수 글은 누수 쪽 카드(`leak.html #cases`)가 맡아 홈 칸에 넣지 않는다. 장소 이름이 없는 글은 그 글 하나가 한 장소다. 붙일 글이 없으면 칸을 `hidden` 으로 숨긴다.
+- 카드 말은 글에 있는 것만: 굵은 줄 = 제목의 '｜' 앞, 작은 줄 = '｜' 뒤(없으면 소개글), 사진 꼬리표 = '실제 현장 · 날짜', 단추 = '현장 기록 보기 →'.
+- `sitemap.xml` 홈 줄 `<lastmod>` 는 카드 글의 최신 날짜로 올린다(더 늦은 값은 그대로 — 내리지 않는다). 이번에 2026-08-10 → 2026-12-10.
+- `css/service-interior.css`(홈만 쓴다)에 `.real-work-latest`·`.real-work-latest-head`·`.real-work-subhead` 를 더하고 `?v=20261211-latest-cases` 로 올렸다.
+- 검사: `tests/published-posts.test.cjs` — 홈 카드 = 규칙, 카드의 사진·alt·날짜·제목이 글과 같음, 장소 겹침 없음, 칸 자리(`#realWork` 안 · `actualWorkGrid` 앞), 홈 lastmod, 내린 글 옛 주소 없음(`index.html` 추가)
+  + 변이(새 장소 글·같은 장소 새 글·장소 없는 글은 카드를 바꾸고, 누수·안내·요약 없는 글·사례 사진 아닌 글·내린 글은 안 바꾼다. 홈 파일의 카드 순서·빠진 카드·날짜·제목·사진·표시·자리·숨김을 손으로 바꾸면 걸린다).
+  `tests/test_prerender_posts.py` `HomeLatestTests` 4건 · `SitemapTests` 홈 줄 1건. 워크플로는 고치지 않았다 — CI 는 생성기를 돌린 뒤 마지막 전체 `git diff --exit-code` 로 `index.html` 이 최신인지 본다.
+- **사례를 올릴 때 달라진 점:** 인테리어 사례를 올리면 `index.html`(카드 칸)과 `sitemap.xml` 홈 줄도 함께 바뀐다 — `add-case.mjs` 가 생성기를 돌리므로 따로 할 일은 없고, 바뀐 파일을 그대로 커밋한다.
+  이 변경이 병합되기 전 `main` 에서 가지를 딴 사례 PR 은 병합 전에 최신 `main` 을 받아 `python3 scripts/prerender-posts.py` 를 한 번 더 돌린다(안 그러면 홈 칸이 옛 카드로 남아 `main` 검사가 배포를 막는다).
+- 못 본 것: 이 작업 환경에는 브라우저가 없어 화면을 직접 보지 못했다 — 320~1280px 넘침 등 화면 시험은 PR 의 CI(Playwright)가 돌린다. 병합 전에 PR 미리보기나 로컬에서 홈 '실제 시공' 칸을 한 번 본다.
+
 ## 2026-12-04 문의 재전송 세대 분리 · 관리사무소 신청의 늦은 응답 막기 (`claude/office-pilot-late-order-20261204`)
 
 코덱스가 12/3 만든 변경(`Documents\Codex\2026-12-03\wpal` — `manmool-inquiry-retry.patch`·office-pilot 수정)에 클로드가 시험을 더해 올린다(대표 '마무리 너가 해줘'). **병합하면 바로 공개된다.**
@@ -50,7 +70,7 @@ node --test tests/published-posts.test.cjs                    # 확인 → 커�
   사진 EXIF/GPS/XMP·ICC/C2PA·주석·480KB·긴 변 1600px, 설명·캡션, 표지는 본문 사진, 소개글 '사진 N장' = 실제 장수, 관련 글은 살아 있는 같은 서비스 글·옛 주소 아님 …)과
   글별 규칙(`scripts/post-rules.json`)으로 보고 **하나라도 걸리면 아무 파일도 쓰지 않는다** → 사진 복사(sha256 확인)·축소본(`build-image-variants.py --only`)·
   `data/site.json` 날짜 자리(그 날짜보다 오래된 첫 공개 글 앞)·`scripts/post-areas.json` 구 등록(글에 '대전 ○구'·아는 동이 있을 때만)·장부 한 줄
-  (`tests/fixtures/published-posts.json`)·`prerender-posts.py`(글 쪽·목록·RSS·누수 색인·**누수 쪽 카드**·구별 쪽·**sitemap**) → 저장소 파일로 다시 검사 → 바뀐 파일 요약.
+  (`tests/fixtures/published-posts.json`)·`prerender-posts.py`(글 쪽·목록·RSS·누수 색인·**누수 쪽 카드**·구별 쪽·**sitemap**·(2026-12-11) **홈 '최근 현장 기록' 칸**) → 저장소 파일로 다시 검사 → 바뀐 파일 요약.
 - PR 에 들어가는 것: `data/site.json`·장부·`scripts/post-areas.json`(대전 사례만)·사진·축소본·생성물. **검사 파일·fixture·ensure 스크립트·워크플로는 고치지 않는다**
   (대표 사례·lastmod·카드 수·카드 자리·구별 건수는 숫자로 못 박지 않고 규칙으로 계산해 본다). 묶음별 `docs/recent-cases-*.md`·AGENTS 인수인계 항목도 더 쓰지 않는다 — PR 설명이면 된다.
 - 손으로 할 것: 초안 문구가 규칙에 걸리면 사례 작성 폴더의 초안을 고친다(대표 확인). 꼭 예외로 둘 표현은 `scripts/post-rules.json` `exempt` 에 규칙 id·slug·이유
@@ -564,7 +584,7 @@ for f in scripts/ensure-*.mjs; do node "$f" >/dev/null 2>&1 || echo "FAIL $f"; d
 
 | 고칠 곳 | 안 고치면 |
 |---|---|
-| `python3 scripts/prerender-posts.py` | `posts/*.html`·`blog.html`·`rss.xml`·`data/leak-case-index.json`·누수 카드 칸·`area/`·`sitemap.xml`(글 줄·blog/leak/구별 쪽 `<lastmod>`) 이 안 맞는다. CI 첫 단계가 `git diff --exit-code` 로 막는다 |
+| `python3 scripts/prerender-posts.py` | `posts/*.html`·`blog.html`·`rss.xml`·`data/leak-case-index.json`·누수 카드 칸·`area/`·`sitemap.xml`(글 줄·blog/leak/구별 쪽·홈 `<lastmod>`)·(2026-12-11) `index.html` 의 '최근 현장 기록' 칸 이 안 맞는다. CI 첫 단계가 `git diff --exit-code` 로 막는다 |
 | `python3 scripts/prerender-designs.py` | 시안의 `tip`·`trendLabel` 을 고쳤다면 `designs/*.html` 8장이 옛 글을 들고 남는다. CI `Verify generated designs are current` 단계(`git diff --exit-code -- designs`, 2026-10-23 추가 — 그 전에는 CI 가 이 생성기를 돌리지 않아 잡지 못했다)가 잡는다 |
 | 장부 `tests/fixtures/published-posts.json` 한 줄 | `tests/published-posts.test.cjs` 가 "공개 글인데 장부에 없다" 로 막는다(add-case 가 쓴다 — 고친 글은 `--rehash`) |
 | (2026-11-25) 글에 '대전 ○구' 를 적었으면 `scripts/post-areas.json` | `ensure-area-pages` 가 "post-areas.json 에 없다" 로 막는다(add-case 가 글자로 확인되는 구·동만 등록한다) |
