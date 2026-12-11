@@ -15,6 +15,8 @@ const targets=["samho-apartment-rain-pipe-repair-202609","samho-apartment-rain-p
 // 2026-11-30(신뢰·정합성 정리, 대표 승인): 정보글 'warranty-5-checks' body[3] 의 '고객 전용 링크에서 바로 A/S를 접수' 한 문장을 실제 접수 경로(홈페이지 상담 A/S·하자·전화·문자)로 고쳤다 — 개수는 그대로, 해시만 다시 고정(origin/main ce3df31 의 site.json 으로 종전값 3b55dbde… 확인, 바뀐 글 객체는 이 글 하나).
 // 2026-12-11(검색 키워드, 대표 요청): 11월 블로그 조회수 10회 미만 글에 맞춰 이 묶음의 5개 글(충무로 분배기·선비마을 보일러 배관·도안센트럴 욕실·진잠타운 우수관 9월·견적서 비교)의
 // 제목·소개글(title·excerpt)만 고쳤다 — 본문·사진·장소·날짜·updated 는 그대로, 개수도 그대로라 해시만 다시 고정(origin/main b9c79a9 의 site.json 으로 종전값 3e629ab3… 확인, 바뀐 글 객체는 이 5개뿐).
+// 2026-12-11(검색 키워드 2차, 대표 요청 '본문도 다듬어줘'): 같은 5개 글의 본문 소제목(h)·첫 문장(p)만 검색어에 맞춰 다듬었다 — 사진·사진 설명·요약·상담 칸·장소·날짜·updated 는 그대로, 문단 수도 그대로.
+// 개수는 그대로라 해시만 다시 고정(origin/main 77a3447 의 site.json 으로 종전값 dcb73970… 확인, 바뀐 글 객체는 이 5개뿐).
 const protectedSlugs=["chungmu-heating-rust-water-flushing-20260930","chungmu-heating-manifold-installation-20260930","seonbi-boiler-pipe-leak-repair-20260929","doan-central-bathroom-pipe-waterproof-20260923","jinjam-town-rain-pipe-repair-202609","interior-quote-contract-comparison","wallpaper-silk-paper","flooring-lifestyle","kitchen-countertop-under-sink","bathroom-tile-grout-slope","carpentry-storage-partition-molding","electrical-before-wallpaper","renovation-while-occupied","renovation-process-sequence","leak-insurance-guide","apt-office-repair-partner","rainy-season-waterproof-check","apt-office-construction-notice","budget-guide-34py","warranty-5-checks","contract-checklist","ai-operated-interior","bathroom-waterproof-signs","partial-vs-full-remodel","warranty-periods-by-work","extra-work-dispute-prevention"];
 const splitSlug='yeolmae-extension-floor-screed';
 const hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -28,14 +30,14 @@ const facts=items=>targets.map(slug=>{
 const cases=targets.concat(splitSlug).map(slug=>site.insights.find(a=>a.slug===slug));
 test('승인 범위: 기존 5개·안내 21개·카탈로그·기존 URL 순서·사진 설명·영상 보존',()=>{
   assert.equal(legacyInsights.length,57);
-  assert.equal(hash(site.insights.filter(a=>protectedSlugs.includes(a.slug))),'dcb73970effe870da615ef09cc61534fc911256d83e0ee31256f8099903472f7');
+  assert.equal(hash(site.insights.filter(a=>protectedSlugs.includes(a.slug))),'84b312f60d0183c40b29de54d29a392f3fd6f1e79065f087631694741fbacc6e');
   // site.json 의 insights 밖(회사·FAQ…) 고정은 장부 siteRestHash 로 옮겼다(2026-11-29).
   assert.equal(hash(legacyInsights.filter(a=>a.slug!==splitSlug).map(a=>a.slug)),'0366b289dad2cdc3a506f0e3c7c0c87a2e8c85921bdde330c8dfc8caf519dfdd');
   assert.equal(hash(facts(site.insights)),'ab1077b60ac78b45efa3dad0a1e61b0a0c84eccb7a9ed59aa6eab94f1dde5642');
   const mutated=structuredClone(site.insights);mutated.find(a=>a.slug===targets[0]).body.reverse();
   assert.notEqual(hash(facts(mutated)),'ab1077b60ac78b45efa3dad0a1e61b0a0c84eccb7a9ed59aa6eab94f1dde5642');
   const altered=structuredClone(site.insights);altered.find(a=>a.slug===protectedSlugs[0]).title+='변이';
-  assert.notEqual(hash(altered.filter(a=>protectedSlugs.includes(a.slug))),'dcb73970effe870da615ef09cc61534fc911256d83e0ee31256f8099903472f7');
+  assert.notEqual(hash(altered.filter(a=>protectedSlugs.includes(a.slug))),'84b312f60d0183c40b29de54d29a392f3fd6f1e79065f087631694741fbacc6e');
 });
 test('공개 원본 사진·동영상 186개 파일 내용 보존',()=>{
   const files=[...new Set(legacyInsights.flatMap(a=>[a.image,...a.body.flatMap(b=>[b.img,b.video,b.videoPoster])]).filter(Boolean).map(p=>p.split('?')[0]))].sort();
