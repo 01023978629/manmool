@@ -673,7 +673,7 @@ node --test apps-script-contract/test/*.mjs   # 파일 6개(node --test 는 13�
 | 전자계약 Apps Script 배포 | 본인 구글 계정 | 완료 — health·selfTest 통과(2026-08-10) |
 | Script Properties 에 비밀값 입력 | Apps Script | 완료 — 값은 저장소·로그에 기록하지 않음 |
 | Gemini API 키 발급 | `aistudio.google.com/api-keys` | **막힘** — "The request is suspicious" 재시도 필요 |
-| 네이버·구글 소유확인 코드 | 서치어드바이저·서치콘솔 | `index.html` 11~14행이 주석 처리된 자리표시자 |
+| 네이버·구글 소유확인 코드 | 서치어드바이저·서치콘솔 | 코드는 들어가 있다(2026-12-11 확인) — 구글은 이 저장소 `google11dc37fbc3ab6e98.html`, 네이버는 맨 위 주소 저장소 `01023978629/01023978629.github.io` 의 `index.html` 메타(2026-08-11). 새 코드를 받을 필요는 없다. 남은 것은 서치어드바이저에서 확인 상태·사이트맵 제출 보기(대표 로그인) — `integrations/GROWTH.md` §1 머리말 |
 | Threads 토큰 재발급 | Meta | 2026-06-19 만료 |
 
 ### 🅲 사장님이 자료를 줘야 에이전트가 한다
