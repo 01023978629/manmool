@@ -12,9 +12,11 @@
 맞춘다 — 사례를 올릴 때 손으로 고치는 생성물이 없게(scripts/add-case.mjs 가 이 스크립트를 부른다).
 2026-12-11: index.html(홈) #realWork 의 '최근 현장 기록' 카드 칸(home-latest-cases 표시 사이)과 sitemap.xml 의 홈 줄 lastmod 도
 맞춘다 — 새 인테리어 현장 기록을 올리면 홈 카드가 같이 바뀐다.
+2026-12-11: 주제별 현장 기록 쪽(topic/<slug>.html — scripts/post-topics.json 의 우수관·방수·세종)과 blog.html 목록 머리의 그 링크,
+sitemap.xml 의 그 줄도 만든다 — 제목에 그 낱말이 적힌 사례를 올리면 쪽이 같이 바뀐다.
 
 사용: data/site.json의 insights·reviews를 수정할 때마다 실행 후 posts/·rss.xml·
-data/leak-case-index.json·leak.html·index.html·area/·sitemap.xml을 함께 커밋한다.
+data/leak-case-index.json·leak.html·index.html·area/·topic/·sitemap.xml을 함께 커밋한다.
   python3 scripts/prerender-posts.py
 """
 import html
@@ -575,10 +577,11 @@ def case_search_text(a):
     ])
 
 
-def list_markup(insights, area_pages=None):
+def list_markup(insights, area_pages=None, topic_pages=None):
     """js/blog.js 의 renderList 와 **같은 구조**의 목록 마크업.
 
     area_pages(선택, 2026-11-25): [(구, 쪽 slug, 사례 글 목록)] — 머리 아래에 대전 구별 현장 기록 링크를 둔다.
+    topic_pages(선택, 2026-12-11): [(쪽 slug, 주제, 사례 글 목록)] — 구별 링크 아래에 주제별 현장 기록 링크를 둔다.
 
     왜 정적으로 만드나: blog.html 은 서버 HTML 에 <h1>도 글 링크도 없고
     '불러오는 중…' 한 줄뿐이라, JS 를 안 돌리는 크롤러에게는 빈 페이지다.
@@ -679,7 +682,7 @@ def list_markup(insights, area_pages=None):
         '          </dl>\n'
         '        </aside>\n'
         '        </div>\n'
-        + area_nav_markup(area_pages) +
+        + area_nav_markup(area_pages) + topic_nav_markup(topic_pages) +
         '        <form class="case-finder" id="caseFinder" role="search" aria-label="시공 사례 검색" hidden>\n'
         '          <div class="case-finder-fields">\n'
         '            <div class="case-search-field"><label for="caseSearch">어떤 현장을 찾으세요?</label>\n'
@@ -701,7 +704,7 @@ def list_markup(insights, area_pages=None):
         '      </div>')
 
 
-def write_blog_list(insights, area_pages=None):
+def write_blog_list(insights, area_pages=None, topic_pages=None):
     """blog.html 의 #blogRoot 블록을 정적 목록으로 교체한다."""
     path = os.path.join(ROOT, 'blog.html')
     with open(path, encoding='utf-8') as f:
@@ -719,7 +722,7 @@ def write_blog_list(insights, area_pages=None):
         print('건너뜀: #blogRoot 닫는 태그를 찾지 못했습니다')
         return False
     end += len('\n      </div>')
-    new = html_src[:start] + list_markup(insights, area_pages) + html_src[end:]
+    new = html_src[:start] + list_markup(insights, area_pages, topic_pages) + html_src[end:]
     if new == html_src:
         print('blog.html 변경 없음')
         return False
@@ -856,17 +859,21 @@ def area_dong_summary(items, areas):
     return ' · '.join(f'{dong} {n}건' for dong, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
-def area_html(gu, page_slug, items, area_pages, areas):
-    url = f'{BASE}/area/{page_slug}.html'
-    n = len(items)
+def collection_groups(items):
+    """[(묶음 키, 이름, 건수)] — 건수가 있는 묶음만(누수·배관 / 인테리어 / 정보)."""
     groups = [(key, label, sum(1 for a in items if case_group(a) == key))
               for key, label in (('leak', '누수·배관'), ('interior', '인테리어'), ('info', '정보'))]
-    groups = [g for g in groups if g[2]]
+    return [g for g in groups if g[2]]
+
+
+def collection_page_html(*, url, title, name, desc, lead, eyebrow, about, items, meta_of, extra_line='', others_html='',
+                         body_class='stories-page area-page'):
+    """사례 글 묶음 쪽 한 장 — 대전 구별 쪽(area/)과 주제별 쪽(topic/)이 같이 쓴다(2026-12-11 에 area_html 에서 떼어 냄, 구별 쪽 글자는 그대로).
+    name = h1·구조화 데이터 이름, lead = 머리 아래 한 문단(사실만), meta_of(글) = 카드 아래 줄(날짜 등), extra_line = 사례 목록 위에 두는 한 줄(HTML)."""
+    n = len(items)
+    groups = collection_groups(items)
     days = sorted(str(a.get('date') or '') for a in items)
     first_day, last_day = days[0], days[-1]
-    title = f'대전 {gu} 현장 기록 {n}건'
-    desc = (f'만물인테리어가 대전 {gu}에서 작업한 현장 기록 {n}건({first_day}~{last_day})을 모았습니다. '
-            + ', '.join(f'{label} {count}건' for _, label, count in groups) + '.')
     lead_image = next((a for a in items if a.get('image')), None)
     img_abs = f'{BASE}/{lead_image["image"]}' if lead_image else f'{BASE}/og-image.png'
     img_alt = (lead_image.get('imageAlt') or lead_image.get('title')) if lead_image else '만물인테리어'
@@ -882,23 +889,16 @@ def area_html(gu, page_slug, items, area_pages, areas):
             loading = ' loading="eager"' if i == 0 else ' loading="lazy"'
             img = (f'<img class="ic-image" src="../{esc(a["image"])}"{case_extra(a.get("image"), SIZES_CARD, "../")} '
                    f'alt="{esc(a.get("imageAlt") or a.get("title"))}"{loading} decoding="async">')
-        dong = str((areas.get(a['slug']) or {}).get('dong') or '').strip()
-        meta = esc(a.get('date')) + (f' · {esc(dong)}' if dong else '')
         cards.append(
             f'          <a class="insight-card" href="../posts/{esc(a["slug"])}.html" data-group="{case_group(a)}">\n'
             f'            <span class="ic-cover" style="background:{shade_cover(a.get("cover") or "#d8c3a5")}">{img}<span class="ic-cat">{esc(a.get("category"))}</span></span>\n'
             '            <span class="ic-body">\n'
             f'              <b>{esc(a.get("title"))}</b>\n'
             f'              <span class="ic-excerpt">{esc(a.get("excerpt"))}</span>\n'
-            f'              <span class="ic-meta"><span>{meta}</span><span class="ic-readmore" aria-hidden="true">기록 읽기 ↗</span></span>\n'
+            f'              <span class="ic-meta"><span>{meta_of(a)}</span><span class="ic-readmore" aria-hidden="true">기록 읽기 ↗</span></span>\n'
             '            </span>\n'
             '          </a>')
     facts = ''.join(f'<div><dt>{label}</dt><dd>{count}건</dd></div>' for _, label, count in groups)
-    others = ''.join(
-        f'<li><a href="{esc(slug)}.html">대전 {esc(other_gu)} <small>{len(other_items)}건</small></a></li>'
-        for other_gu, slug, other_items in area_pages if slug != page_slug)
-    others_html = (f'\n        <nav class="area-others" aria-label="대전 다른 구 현장 기록"><h2>대전 다른 구 현장 기록</h2><ul>{others}</ul></nav>'
-                   if others else '')
     has_leak = any(case_group(a) == 'leak' for a in items)
     has_interior = any(case_group(a) != 'leak' for a in items)
     cta_lines = ''
@@ -909,10 +909,10 @@ def area_html(gu, page_slug, items, area_pages, areas):
     collection = json.dumps({
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
-        'name': f'대전 {gu} 현장 기록',
+        'name': name,
         'url': url,
         'description': desc,
-        'about': {'@type': 'Place', 'name': f'대전광역시 {gu}'},
+        'about': about,
         'mainEntity': {
             '@type': 'ItemList',
             'numberOfItems': n,
@@ -927,16 +927,13 @@ def area_html(gu, page_slug, items, area_pages, areas):
         'itemListElement': [
             {'@type': 'ListItem', 'position': 1, 'name': '만물인테리어', 'item': BASE + '/'},
             {'@type': 'ListItem', 'position': 2, 'name': '현장 기록', 'item': BASE + '/blog.html'},
-            {'@type': 'ListItem', 'position': 3, 'name': f'대전 {gu} 현장 기록', 'item': url},
+            {'@type': 'ListItem', 'position': 3, 'name': name, 'item': url},
         ],
     }, ensure_ascii=False)
     # 글 제목이 <script> 안의 JSON-LD 로 들어간다 — '<'·'>'·'&' 를 \\u 꼴로 바꿔 script 를 닫지 못하게 한다(JSON 값은 같다).
     collection = collection.replace('&', '\\u0026').replace('<', '\\u003c').replace('>', '\\u003e')
     crumbs = crumbs.replace('&', '\\u0026').replace('<', '\\u003c').replace('>', '\\u003e')
     card_html = '\n'.join(cards)
-    dong_summary = area_dong_summary(items, areas)
-    dong_line = (f'        <p class="area-dongs">글에 동 이름이 적힌 기록: {esc(dong_summary)}</p>\n'
-                 if dong_summary else '')
     return f'''<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -969,7 +966,7 @@ def area_html(gu, page_slug, items, area_pages, areas):
   <script type="application/ld+json">{collection}</script>
   <script type="application/ld+json">{crumbs}</script>
 </head>
-<body class="stories-page area-page">
+<body class="{body_class}">
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
   <header class="site-header" id="siteHeader">
     <div class="container header-inner">
@@ -997,12 +994,12 @@ def area_html(gu, page_slug, items, area_pages, areas):
       <div class="container">
         <a class="post-back" href="../blog.html">← 현장 기록 목록</a>
         <div class="area-head">
-          <span class="eyebrow">DAEJEON AREA RECORD</span>
-          <h1>대전 {esc(gu)} 현장 기록</h1>
-          <p class="area-lead">만물인테리어가 대전 {esc(gu)}에서 작업한 현장 기록 {n}건을 최신순으로 모았습니다. 각 기록에 적힌 동네·단지와 작업 내용 그대로이며, 동·호수와 고객 정보는 공개하지 않습니다.</p>
+          <span class="eyebrow">{esc(eyebrow)}</span>
+          <h1>{esc(name)}</h1>
+          <p class="area-lead">{esc(lead)}</p>
         </div>
         <dl class="area-facts"><div><dt>기록</dt><dd>{n}건</dd></div>{facts}<div><dt>기록 날짜</dt><dd>{esc(first_day)} ~ {esc(last_day)}</dd></div></dl>
-{dong_line}        <div class="insights-grid area-case-grid">
+{extra_line}        <div class="insights-grid area-case-grid">
 {card_html}
         </div>
         <div class="post-cta area-cta">{cta_lines}
@@ -1042,6 +1039,35 @@ def area_html(gu, page_slug, items, area_pages, areas):
 '''
 
 
+def area_html(gu, page_slug, items, area_pages, areas):
+    url = f'{BASE}/area/{page_slug}.html'
+    n = len(items)
+    groups = collection_groups(items)
+    days = sorted(str(a.get('date') or '') for a in items)
+    first_day, last_day = days[0], days[-1]
+    title = f'대전 {gu} 현장 기록 {n}건'
+    desc = (f'만물인테리어가 대전 {gu}에서 작업한 현장 기록 {n}건({first_day}~{last_day})을 모았습니다. '
+            + ', '.join(f'{label} {count}건' for _, label, count in groups) + '.')
+
+    def meta_of(a):
+        dong = str((areas.get(a['slug']) or {}).get('dong') or '').strip()
+        return esc(a.get('date')) + (f' · {esc(dong)}' if dong else '')
+    others = ''.join(
+        f'<li><a href="{esc(slug)}.html">대전 {esc(other_gu)} <small>{len(other_items)}건</small></a></li>'
+        for other_gu, slug, other_items in area_pages if slug != page_slug)
+    others_html = (f'\n        <nav class="area-others" aria-label="대전 다른 구 현장 기록"><h2>대전 다른 구 현장 기록</h2><ul>{others}</ul></nav>'
+                   if others else '')
+    dong_summary = area_dong_summary(items, areas)
+    dong_line = (f'        <p class="area-dongs">글에 동 이름이 적힌 기록: {esc(dong_summary)}</p>\n'
+                 if dong_summary else '')
+    return collection_page_html(
+        url=url, title=title, name=f'대전 {gu} 현장 기록', desc=desc,
+        lead=(f'만물인테리어가 대전 {gu}에서 작업한 현장 기록 {n}건을 최신순으로 모았습니다. '
+              '각 기록에 적힌 동네·단지와 작업 내용 그대로이며, 동·호수와 고객 정보는 공개하지 않습니다.'),
+        eyebrow='DAEJEON AREA RECORD', about={'@type': 'Place', 'name': f'대전광역시 {gu}'},
+        items=items, meta_of=meta_of, extra_line=dong_line, others_html=others_html)
+
+
 def write_area_pages(area_pages, areas):
     """area/daejeon-<구>.html 을 만든다. 대상이 아닌 남은 쪽은 지우지 않고 알린다(ensure-area-pages 가 막는다)."""
     outdir = os.path.join(ROOT, 'area')
@@ -1056,6 +1082,130 @@ def write_area_pages(area_pages, areas):
     for fn in sorted(os.listdir(outdir)):
         if fn.endswith('.html') and fn not in known:
             print('확인 필요: area/%s 은 생성 대상이 아니다(사례 %d건 미만) — 지우지 않았다. 대표 확인 뒤 옮기거나 정리하세요' % (fn, AREA_MIN_CASES))
+
+# ---------------------------------------------------------------------------
+# 주제별 현장 기록 쪽(topic/<slug>.html) — 2026-12-11
+#
+# 정본은 scripts/post-topics.json {slug: {label, word, in, kind}} 이다('_' 로 시작하는 키는 설명).
+# 글을 고르는 규칙은 '글자'뿐이다 — 공개된 실제 사례(caseSummary 있는 글) 가운데 제목(in 에 "place" 가 있으면 장소 이름도)에
+# word 가 그대로 적힌 글만 넣는다. 본문에 한 번 스친 낱말이나 분류('방수·설비')로는 넣지 않는다(짐작 금지 —
+# scripts/ensure-topic-pages.mjs 가 글자로 다시 확인). kind 는 "work"(공정 낱말)·"place"(지역 이름) 둘이고 머리 문장만 다르다.
+# 쪽은 사례가 TOPIC_MIN_CASES 건 이상인 주제만 만든다(얇은 쪽 방지). 쪽 내용은 사실만: 사례 목록(제목·소개·날짜·공정)·
+# 서비스 링크·연락처. 꼴과 CSS 는 구별 쪽(area/)과 같은 것을 쓴다(collection_page_html — 새 CSS 없음).
+# 길: blog.html 목록 머리(구별 기록 링크 아래)와 sitemap.xml. 글 쪽(posts/)에는 링크를 두지 않는다.
+# ---------------------------------------------------------------------------
+TOPIC_MIN_CASES = 3
+TOPIC_SLUG = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
+TOPIC_KINDS = ('work', 'place')
+
+
+def load_post_topics():
+    path = os.path.join(ROOT, 'scripts', 'post-topics.json')
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        return {}
+    return {k: v for k, v in data.items() if not k.startswith('_')}
+
+
+def topic_matches(a, topic):
+    """제목(주제가 장소 이름도 보라고 하면 장소 이름도)에 주제 낱말이 글자 그대로 있는가."""
+    word = str(topic.get('word') or '')
+    if not word:
+        return False
+    texts = [str(a.get('title') or '')]
+    if 'place' in (topic.get('in') or ()):
+        texts.append(str((a.get('place') or {}).get('name') or ''))
+    return any(word in text for text in texts)
+
+
+def topic_pages_for(insights, topics):
+    """[(쪽 slug, 주제, [글])] — 사례 TOPIC_MIN_CASES 건 이상인 주제만, 표에 적힌 순서, 글은 insights 순서(최신순)."""
+    pages = []
+    for slug, topic in topics.items():
+        if (not TOPIC_SLUG.match(slug) or not isinstance(topic, dict) or topic.get('kind') not in TOPIC_KINDS
+                or not str(topic.get('label') or '').strip() or not str(topic.get('word') or '').strip()):
+            raise SystemExit(f'post-topics.json: 주제 꼴이 잘못됐다 — {slug}')
+        items = [a for a in insights
+                 if a.get('caseSummary') and a.get('published', True) is not False and topic_matches(a, topic)]
+        if len(items) >= TOPIC_MIN_CASES:
+            pages.append((slug, topic, items))
+    return pages
+
+
+def topic_lastmod(items):
+    """그 주제 사례 글의 최신 수정일(없으면 작업일) — sitemap lastmod 와 같은 값."""
+    return latest_article_date(items)
+
+
+def subject_particle(word):
+    """받침이 있으면 '이', 없으면 '가'(한글로 끝나지 않으면 '이(가)')."""
+    last = word[-1:] if word else ''
+    if not ('가' <= last <= '힣'):
+        return '이(가)'
+    return '이' if (ord(last) - 0xAC00) % 28 else '가'
+
+
+def topic_nav_markup(topic_pages):
+    if not topic_pages:
+        return ''
+    links = ''.join(
+        f'          <a href="topic/{esc(slug)}.html">{esc(topic["label"])} <small>{len(items)}건</small></a>\n'
+        for slug, topic, items in topic_pages)
+    return ('        <nav class="case-area-links case-topic-links" aria-label="공정·지역별 현장 기록">\n'
+            '          <span>공정·지역 모아 보기</span>\n' + links +
+            '        </nav>\n')
+
+
+def topic_html(page_slug, topic, items, topic_pages):
+    url = f'{BASE}/topic/{page_slug}.html'
+    n = len(items)
+    label = str(topic['label']).strip()
+    word = str(topic['word']).strip()
+    groups = collection_groups(items)
+    days = sorted(str(a.get('date') or '') for a in items)
+    first_day, last_day = days[0], days[-1]
+    name = f'{label} 현장 기록'
+    if topic.get('kind') == 'place':
+        head = f'만물인테리어가 {label}에서 작업한 현장 기록 {n}건'
+        about = {'@type': 'Place', 'name': label}
+        eyebrow = 'AREA RECORD'
+    else:
+        head = f"만물인테리어의 현장 기록 가운데 제목에 '{word}'{subject_particle(word)} 들어간 {n}건"
+        about = {'@type': 'Thing', 'name': label}
+        eyebrow = 'WORK RECORD'
+    desc = (f'{head}({first_day}~{last_day})을 모았습니다. '
+            + ', '.join(f'{group_label} {count}건' for _, group_label, count in groups) + '.')
+    others = ''.join(
+        f'<li><a href="{esc(slug)}.html">{esc(other["label"])} <small>{len(other_items)}건</small></a></li>'
+        for slug, other, other_items in topic_pages if slug != page_slug)
+    others_html = (f'\n        <nav class="area-others" aria-label="다른 모아 보기"><h2>다른 모아 보기</h2><ul>{others}</ul></nav>'
+                   if others else '')
+    return collection_page_html(
+        url=url, title=f'{name} {n}건', name=name, desc=desc,
+        lead=f'{head}을 최신순으로 모았습니다. 각 기록에 적힌 동네·단지와 작업 내용 그대로이며, 동·호수와 고객 정보는 공개하지 않습니다.',
+        eyebrow=eyebrow, about=about, items=items, meta_of=lambda a: esc(a.get('date')),
+        others_html=others_html, body_class='stories-page area-page topic-page')
+
+
+def write_topic_pages(topic_pages):
+    """topic/<slug>.html 을 만든다. 대상이 아닌 남은 쪽은 지우지 않고 알린다(ensure-topic-pages 가 막는다)."""
+    outdir = os.path.join(ROOT, 'topic')
+    if not topic_pages and not os.path.isdir(outdir):
+        return
+    os.makedirs(outdir, exist_ok=True)
+    known = set()
+    for slug, topic, items in topic_pages:
+        path = os.path.join(outdir, slug + '.html')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(topic_html(slug, topic, items, topic_pages))
+        known.add(slug + '.html')
+        print('생성: topic/%s.html(%s 사례 %d건, lastmod %s)' % (slug, topic['label'], len(items), topic_lastmod(items)))
+    for fn in sorted(os.listdir(outdir)):
+        if fn.endswith('.html') and fn not in known:
+            print('확인 필요: topic/%s 은 생성 대상이 아니다(사례 %d건 미만이거나 표에 없음) — 지우지 않았다. 대표 확인 뒤 옮기거나 정리하세요' % (fn, TOPIC_MIN_CASES))
 
 
 LEAK_REVIEWS_START = '  <!-- leak-reviews:start'
@@ -1347,6 +1497,7 @@ def write_home_latest(insights):
 #   area/<구>.html = 그 구 사례의 최신 수정일, posts/<slug>.html = 수정일(없으면 작업일) — 지금 값이 더 늦으면 그대로 둔다(옛 글 몇 편은
 #   사이트 전체 손질 날짜가 적혀 있다). 공개 글이 아닌 posts/ 줄은 뺀다. 새 글 줄은 목록 순서로 다음 글 줄 바로 앞에 넣는다.
 #   새 구별 쪽 줄은 구 순서대로 구별 쪽 줄들 사이(없으면 blog.html 줄 뒤)에 넣는다.
+#   topic/<slug>.html(2026-12-11) = 그 주제 사례의 최신 수정일. 새 주제별 쪽 줄은 주제별 쪽 줄들 뒤(없으면 구별 쪽 줄들 뒤, 그것도 없으면 blog.html 줄 뒤)에 넣는다.
 # ---------------------------------------------------------------------------
 SITEMAP_URL_BLOCK = re.compile(r'  <url>\n(?:    [^\n]*\n)*?  </url>\n')
 
@@ -1356,8 +1507,9 @@ def sitemap_block(rel, lastmod, changefreq, priority):
             f'    <changefreq>{changefreq}</changefreq>\n    <priority>{priority}</priority>\n  </url>\n')
 
 
-def update_sitemap(src, insights, area_pages, carded, home=None):
-    """sitemap.xml 글자를 받아 새 글자를 돌려준다(쓰지 않는다 — 시험하기 쉽게). home = 홈 '최근 현장 기록' 카드 글 목록."""
+def update_sitemap(src, insights, area_pages, carded, home=None, topic_pages=None):
+    """sitemap.xml 글자를 받아 새 글자를 돌려준다(쓰지 않는다 — 시험하기 쉽게). home = 홈 '최근 현장 기록' 카드 글 목록,
+    topic_pages = 주제별 현장 기록 쪽 목록."""
     first = src.find('  <url>\n')
     tail = src.rfind('</urlset>')
     if first < 0 or tail < 0:
@@ -1376,6 +1528,7 @@ def update_sitemap(src, insights, area_pages, carded, home=None):
 
     published = {a['slug']: a for a in insights}
     area_days = {f'area/{slug}.html': area_lastmod(items) for _, slug, items in area_pages}
+    topic_days = {f'topic/{slug}.html': topic_lastmod(items) for slug, _, items in (topic_pages or [])}
     page_days = {'blog.html': latest_article_date(insights), 'leak.html': latest_article_date(carded)}
     home_day = latest_article_date(home or [])
     out = []
@@ -1387,6 +1540,8 @@ def update_sitemap(src, insights, area_pages, carded, home=None):
             block = set_lastmod(block, home_day, keep_later=True)
         elif rel in area_days:
             block = set_lastmod(block, area_days[rel])
+        elif rel in topic_days:
+            block = set_lastmod(block, topic_days[rel])
         elif rel and rel.startswith('posts/') and rel.endswith('.html'):
             a = published.get(rel[len('posts/'):-len('.html')])
             if not a:
@@ -1423,20 +1578,29 @@ def update_sitemap(src, insights, area_pages, carded, home=None):
         blog = next((i for i, b in enumerate(out) if rel_of(b) == 'blog.html'), len(out) - 1)
         at = later[0] if later else (areas[-1] + 1 if areas else blog + 1)
         out.insert(at, sitemap_block(f'area/{slug}.html', area_lastmod(items), 'monthly', '0.6'))
+    # 새 주제별 쪽 — 표에 적힌 순서대로 주제별 쪽 줄들 뒤, 없으면 구별 쪽 줄들 뒤, 그것도 없으면 blog.html 줄 뒤
+    for rel, day in topic_days.items():
+        if any(rel_of(b) == rel for b in out):
+            continue
+        topics = [i for i, b in enumerate(out) if (rel_of(b) or '').startswith('topic/')]
+        areas = [i for i, b in enumerate(out) if area_slug(b)]
+        blog = next((i for i, b in enumerate(out) if rel_of(b) == 'blog.html'), len(out) - 1)
+        at = (topics[-1] if topics else areas[-1] if areas else blog) + 1
+        out.insert(at, sitemap_block(rel, day, 'monthly', '0.6'))
     return src[:first] + ''.join(out) + src[tail:]
 
 
-def write_sitemap(insights, area_pages, carded, home=None):
+def write_sitemap(insights, area_pages, carded, home=None, topic_pages=None):
     path = os.path.join(ROOT, 'sitemap.xml')
     with open(path, encoding='utf-8') as f:
         src = f.read()
-    new = update_sitemap(src, insights, area_pages, carded, home)
+    new = update_sitemap(src, insights, area_pages, carded, home, topic_pages)
     if new == src:
         print('sitemap.xml 변경 없음')
         return False
     with open(path, 'w', encoding='utf-8') as f:
         f.write(new)
-    print('생성: sitemap.xml(글·목록·구별 쪽 줄)')
+    print('생성: sitemap.xml(글·목록·구별 쪽·주제별 쪽 줄)')
     return True
 
 
@@ -1483,6 +1647,7 @@ def main():
     areas = load_post_areas()
     area_pages = area_pages_for(insights, areas)
     area_link_by_slug = {a['slug']: (gu, slug) for gu, slug, items in area_pages for a in items}
+    topic_pages = topic_pages_for(insights, load_post_topics())
     outdir = os.path.join(ROOT, 'posts')
     os.makedirs(outdir, exist_ok=True)
     known = set()
@@ -1506,14 +1671,15 @@ def main():
         if fn.endswith('.html') and fn not in known:
             os.remove(os.path.join(outdir, fn))
             print('삭제(글 없음):', 'posts/' + fn)
-    write_blog_list(insights, area_pages)
+    write_blog_list(insights, area_pages, topic_pages)
     write_rss(insights)
     write_leak_case_index(insights)
     write_leak_reviews(reviews)
     carded = write_leak_cards(insights)
     home = write_home_latest(insights)
     write_area_pages(area_pages, areas)
-    write_sitemap(insights, area_pages, carded, home)
+    write_topic_pages(topic_pages)
+    write_sitemap(insights, area_pages, carded, home, topic_pages)
     print(f'완료 · {len(insights)}건')
 
 

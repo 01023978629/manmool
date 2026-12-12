@@ -32,6 +32,9 @@ const pages = [
   // 2026-11-25: 대전 구별 현장 기록 쪽(area/)의 tel: 링크·구조화 데이터도 같은 정본을 따른다.
   ...(fs.existsSync(path.join(ROOT, 'area'))
     ? fs.readdirSync(path.join(ROOT, 'area')).filter((f) => f.endsWith('.html')).map((f) => 'area/' + f) : []),
+  // 2026-12-11: 주제별 현장 기록 쪽(topic/)도 같다.
+  ...(fs.existsSync(path.join(ROOT, 'topic'))
+    ? fs.readdirSync(path.join(ROOT, 'topic')).filter((f) => f.endsWith('.html')).map((f) => 'topic/' + f) : []),
 ];
 
 const BUSINESS_TYPES = new Set(['LocalBusiness', 'HomeAndConstructionBusiness', 'Organization']);

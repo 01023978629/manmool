@@ -38,6 +38,10 @@ const htmlFiles = [
   ...(fs.existsSync(path.join(ROOT, 'area'))
     ? fs.readdirSync(path.join(ROOT, 'area')).filter((f) => f.endsWith('.html')).map((f) => 'area/' + f)
     : []),
+  // 2026-12-11: 주제별 현장 기록 쪽(topic/)도 같은 검사를 받는다.
+  ...(fs.existsSync(path.join(ROOT, 'topic'))
+    ? fs.readdirSync(path.join(ROOT, 'topic')).filter((f) => f.endsWith('.html')).map((f) => 'topic/' + f)
+    : []),
 ];
 
 const isInternal = (src) => /name="robots"[^>]*content="[^"]*noindex/.test(src);

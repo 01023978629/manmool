@@ -324,6 +324,104 @@ class AreaPageTests(unittest.TestCase):
         self.assertNotIn('../area/', PRERENDER.article_html(a, self.insights))
 
 
+class TopicPageTests(unittest.TestCase):
+    """2026-12-11 — 주제별 현장 기록 쪽(topic/). 제목(장소)에 낱말이 글자로 있는 실제 사례만, 3건 이상인 주제만."""
+
+    @staticmethod
+    def case(slug, date, title, place=None, category='방수·설비'):
+        a = {'slug': slug, 'date': date, 'category': category, 'title': title, 'excerpt': '가상 소개', 'readMin': 2,
+             'caseSummary': {'site': '가상', 'issue': '가상', 'work': '가상', 'result': '가상'}}
+        if place:
+            a['place'] = {'name': place}
+        return a
+
+    def setUp(self):
+        self.topics = {
+            'rain-pipe': {'label': '우수관', 'word': '우수관', 'in': ['title'], 'kind': 'work'},
+            'waterproof': {'label': '방수', 'word': '방수', 'in': ['title'], 'kind': 'work'},
+            'sejong': {'label': '세종', 'word': '세종', 'in': ['title', 'place'], 'kind': 'place'},
+        }
+        self.insights = [
+            self.case('pipe-a', '2026-11-05', '가상동 우수관 보수', category='바닥·미장'),
+            self.case('pipe-b', '2026-11-04', '가상동 베란다 우수관 방수'),
+            self.case('pipe-c', '2026-11-03', '가상동 세탁실 우수관 교체'),
+            self.case('water-a', '2026-11-02', '가상동 욕실 방수'),
+            self.case('sejong-a', '2026-10-03', '세종 가상마을 욕실 미장'),
+            self.case('sejong-b', '2026-10-02', '가상마을 욕실 타일', place='세종 가상마을아파트'),
+            self.case('sejong-c', '2026-10-01', '세종 가상 상가 바닥'),
+            self.case('body-only', '2026-09-01', '가상동 배관 교체', place='대전 가상동'),
+            {'slug': 'guide', 'date': '2026-11-06', 'category': '계약 가이드', 'title': '우수관 방수 세종 안내', 'readMin': 1},
+        ]
+        self.insights[7]['body'] = [{'h': '우수관', 'p': '본문에만 우수관·방수·세종 이 나온다'}]
+
+    def pages(self, insights=None):
+        return PRERENDER.topic_pages_for(self.insights if insights is None else insights, self.topics)
+
+    def test_only_topics_with_three_real_cases_whose_title_or_place_has_the_word(self):
+        self.assertEqual([(slug, [a['slug'] for a in items]) for slug, _, items in self.pages()],
+                         [('rain-pipe', ['pipe-a', 'pipe-b', 'pipe-c']), ('sejong', ['sejong-a', 'sejong-b', 'sejong-c'])],
+                         '방수는 제목 2건뿐이라 쪽이 없다 · 안내 글과 본문에만 나오는 글은 세지 않는다 · 세종은 장소 이름도 본다')
+        hidden = [dict(a, published=False) if a['slug'] == 'pipe-c' else a for a in self.insights]
+        self.assertEqual([slug for slug, _, _ in self.pages(hidden)], ['sejong'])
+        title_only = dict(self.topics, sejong=dict(self.topics['sejong'], **{'in': ['title']}))
+        self.assertEqual([slug for slug, _, _ in PRERENDER.topic_pages_for(self.insights, title_only)], ['rain-pipe'])
+        self.assertEqual(PRERENDER.topic_lastmod(self.pages()[0][2]), '2026-11-05')
+        for bad in ({'Rain Pipe': self.topics['rain-pipe']}, {'x': dict(self.topics['rain-pipe'], kind='guess')},
+                    {'x': dict(self.topics['rain-pipe'], word=' ')}, {'x': '우수관'}):
+            with self.assertRaises(SystemExit):
+                PRERENDER.topic_pages_for(self.insights, bad)
+
+    def test_topic_page_lists_only_its_cases_with_facts_and_escapes_text(self):
+        insights = [dict(self.insights[0], title='<b>가상</b> 우수관 보수')] + self.insights[1:]
+        pages = self.pages(insights)
+        slug, topic, items = pages[0]
+        markup = PRERENDER.topic_html(slug, topic, items, pages)
+        self.assertEqual([c[1] for c in ListCardParser(markup).cards],
+                         ['../posts/pipe-a.html', '../posts/pipe-b.html', '../posts/pipe-c.html'])
+        self.assertNotIn('water-a', markup)
+        self.assertNotIn('<b>가상</b>', markup)
+        self.assertIn('&lt;b&gt;가상&lt;/b&gt; 우수관 보수', markup)
+        self.assertIn('"name": "\\u003cb\\u003e가상\\u003c/b\\u003e 우수관 보수"', markup, 'JSON-LD 안의 제목도 script 를 닫지 못하게')
+        self.assertIn('<h1>우수관 현장 기록</h1>', markup)
+        self.assertIn('<title>우수관 현장 기록 3건 · 만물인테리어</title>', markup)
+        self.assertIn('<link rel="canonical" href="https://01023978629.github.io/manmool/topic/rain-pipe.html" />', markup)
+        self.assertIn('href="tel:01023978629"', markup)
+        self.assertIn('제목에 &#x27;우수관&#x27;이 들어간 3건을 최신순으로 모았습니다.', markup)
+        self.assertIn('<div><dt>누수·배관</dt><dd>2건</dd></div><div><dt>인테리어</dt><dd>1건</dd></div>', markup)
+        self.assertIn('<li><a href="sejong.html">세종 <small>3건</small></a></li>', markup)
+        self.assertNotIn('area-dongs', markup)
+        place = PRERENDER.topic_html(*pages[1], pages)
+        self.assertIn('<p class="area-lead">만물인테리어가 세종에서 작업한 현장 기록 3건을 최신순으로 모았습니다.', place)
+        self.assertIn('"about": {"@type": "Place", "name": "세종"}', place)
+        self.assertNotIn('area-others', PRERENDER.topic_html(slug, topic, items, pages[:1]), '다른 쪽이 없으면 다른 모아 보기도 없다')
+
+    def test_subject_particle_follows_the_final_consonant(self):
+        self.assertEqual([PRERENDER.subject_particle(w) for w in ('우수관', '방수', '세종', 'PVC', '')], ['이', '가', '이', '이(가)', '이(가)'])
+
+    def test_blog_list_links_topic_pages_after_the_area_links(self):
+        pages = self.pages()
+        area = [('서구', 'daejeon-seo-gu', self.insights[:3])]
+        with_nav = PRERENDER.list_markup(self.insights, area, pages)
+        self.assertIn('<a href="topic/rain-pipe.html">우수관 <small>3건</small></a>', with_nav)
+        self.assertIn('<a href="topic/sejong.html">세종 <small>3건</small></a>', with_nav)
+        self.assertLess(with_nav.index('area/daejeon-seo-gu.html'), with_nav.index('topic/rain-pipe.html'))
+        self.assertNotIn('case-topic-links', PRERENDER.list_markup(self.insights, area))
+        self.assertNotIn('case-topic-links', PRERENDER.list_markup(self.insights, area, []))
+        self.assertEqual(ListCardParser(with_nav).cards, ListCardParser(PRERENDER.list_markup(self.insights)).cards)
+        self.assertNotIn('\n      </div>', with_nav.split('case-topic-links')[1].split('</nav>')[0],
+                         'blog.html 목록 끝 표시(6칸 </div>)가 주제별 링크 안에 생기면 생성기가 목록을 잘못 자른다')
+
+    def test_current_repository_topic_pages_are_already_up_to_date(self):
+        site = __import__('json').loads((ROOT / 'data' / 'site.json').read_text(encoding='utf-8'))
+        insights = sorted([a for a in site['insights'] if a.get('published', True) is not False],
+                          key=lambda a: str(a.get('date') or ''), reverse=True)
+        pages = PRERENDER.topic_pages_for(insights, PRERENDER.load_post_topics())
+        self.assertEqual(sorted(p.name for p in (ROOT / 'topic').glob('*.html')), sorted(f'{slug}.html' for slug, _, _ in pages))
+        for slug, topic, items in pages:
+            self.assertEqual((ROOT / 'topic' / f'{slug}.html').read_text(encoding='utf-8'), PRERENDER.topic_html(slug, topic, items, pages),
+                             f'topic/{slug}.html 이 생성기 결과와 다르다 — python3 scripts/prerender-posts.py')
+
+
 class PostRedirectTests(unittest.TestCase):
     """2026-11-28: 공개한 뒤 내린 글의 옛 주소(scripts/post-redirects.json)."""
 
@@ -499,6 +597,26 @@ class SitemapTests(unittest.TestCase):
         self.assertEqual(home_line(PRERENDER.update_sitemap(src('2026-08-10'), insights, [], [], home=[])), '2026-08-10')  # 카드가 없으면 그대로
         self.assertEqual(home_line(PRERENDER.update_sitemap(src('2026-08-10'), insights, [], [])), '2026-08-10')
 
+    def test_topic_lines_follow_their_cases_and_new_ones_go_after_the_area_lines(self):
+        head = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        src = (head + self.block('blog.html', '2026-11-01', '0.8') + self.block('area/daejeon-jung-gu.html', '2026-11-01', '0.6')
+               + self.block('posts/old-b.html', '2026-11-10') + '</urlset>\n')
+        insights = [{'slug': 'old-b', 'date': '2026-11-10', 'updated': '2026-11-25'}]
+        area_pages = [('중구', 'daejeon-jung-gu', insights)]
+        topic_pages = [('rain-pipe', {'label': '우수관'}, insights), ('sejong', {'label': '세종'}, [{'slug': 'x', 'date': '2026-10-02'}])]
+        out = PRERENDER.update_sitemap(src, insights, area_pages, [], topic_pages=topic_pages)
+        locs = [line.strip()[len('<loc>') + len(self.BASE) + 1:-len('</loc>')] for line in out.splitlines() if '<loc>' in line]
+        self.assertEqual(locs, ['blog.html', 'area/daejeon-jung-gu.html', 'topic/rain-pipe.html', 'topic/sejong.html', 'posts/old-b.html'])
+        self.assertIn(f'<loc>{self.BASE}/topic/rain-pipe.html</loc>\n    <lastmod>2026-11-25</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.6</priority>', out)
+        self.assertIn(f'<loc>{self.BASE}/topic/sejong.html</loc>\n    <lastmod>2026-10-02</lastmod>', out)
+        self.assertEqual(PRERENDER.update_sitemap(out, insights, area_pages, [], topic_pages=topic_pages), out)  # 다시 돌려도 같다
+        newer = [dict(insights[0], updated='2026-12-01')]
+        moved = PRERENDER.update_sitemap(out, newer, area_pages, [], topic_pages=[('rain-pipe', {'label': '우수관'}, newer), topic_pages[1]])
+        self.assertIn(f'<loc>{self.BASE}/topic/rain-pipe.html</loc>\n    <lastmod>2026-12-01</lastmod>', moved)
+        no_area = head + self.block('blog.html', '2026-11-01', '0.8') + self.block('posts/old-b.html', '2026-11-10') + '</urlset>\n'
+        self.assertIn(f'blog.html</loc>', PRERENDER.update_sitemap(no_area, insights, [], [], topic_pages=topic_pages).split('topic/rain-pipe.html')[0].split('<url>')[-2])
+        self.assertEqual(PRERENDER.update_sitemap(src, insights, area_pages, []), PRERENDER.update_sitemap(src, insights, area_pages, [], topic_pages=[]))
+
     def test_current_repository_sitemap_is_already_up_to_date(self):
         site = __import__('json').loads((ROOT / 'data' / 'site.json').read_text(encoding='utf-8'))
         insights = sorted([a for a in site['insights'] if a.get('published', True) is not False],
@@ -508,7 +626,8 @@ class SitemapTests(unittest.TestCase):
         carded = PRERENDER.leak_card_plan(insights, PRERENDER.load_leak_cards())
         src = (ROOT / 'sitemap.xml').read_text(encoding='utf-8')
         home = PRERENDER.home_latest_plan(insights)
-        self.assertEqual(PRERENDER.update_sitemap(src, insights, pages, carded, home), src)
+        topic_pages = PRERENDER.topic_pages_for(insights, PRERENDER.load_post_topics())
+        self.assertEqual(PRERENDER.update_sitemap(src, insights, pages, carded, home, topic_pages), src)
 
 
 class RssDateTests(unittest.TestCase):

@@ -113,7 +113,7 @@ check(['페이지 경로', '신청 버튼', 'utm_source', '전화번호처럼 �
 const TRACKERS = /googletagmanager\.com|google-analytics\.com|gtag\(|wcs\.naver\.net|wcslog|wcs_add|clarity\.ms|plausible\.io|goatcounter|connect\.facebook\.net|fbq\(/i;
 const publicHtml = [
   ...fs.readdirSync(ROOT).filter((f) => f.endsWith('.html')),
-  ...['posts', 'designs', 'area'].flatMap((dir) => fs.existsSync(path.join(ROOT, dir))
+  ...['posts', 'designs', 'area', 'topic'].flatMap((dir) => fs.existsSync(path.join(ROOT, dir))
     ? fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.html')).map((f) => `${dir}/${f}`) : []),
 ];
 const tracked = publicHtml.filter((rel) => TRACKERS.test(read(rel)));
