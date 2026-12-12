@@ -40,6 +40,12 @@
 .interior-page.service-page .project-guide-result { border-radius: 8px; box-shadow: none; }
 .interior-page.service-page .real-work-section { background: #fffdf9; }
 .interior-page.service-page .service-case-link { display: inline-flex; margin-top: 22px; min-height: 44px; align-items: center; color: #815632; font-weight: 700; text-decoration: underline; text-underline-offset: 5px; }
+.interior-page.service-page .real-work-latest { margin-bottom: 44px; }
+.interior-page.service-page .real-work-latest-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; margin-bottom: 16px; }
+.interior-page.service-page .real-work-latest-head h3,
+.interior-page.service-page .real-work-subhead { margin: 0; font-size: 20px; line-height: 1.4; letter-spacing: -.01em; }
+.interior-page.service-page .real-work-latest-head .service-case-link { margin-top: 0; }
+.interior-page.service-page .real-work-subhead { margin-bottom: 16px; }
 @media (max-width: 960px) {
   .interior-page.service-page .hero-inner { gap: 24px; }
   .interior-page.service-page .interior-hero-visual img { height: 420px; }

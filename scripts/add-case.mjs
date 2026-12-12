@@ -15,7 +15,7 @@
  *   3. data/site.json 에 published:true 로 날짜 자리(그 날짜보다 오래된 첫 공개 글 앞 = 같은 날짜 글들 뒤)에 넣는다.
  *   4. 글에 '대전 ○구'(또는 아는 동)가 적힌 사례는 scripts/post-areas.json 에 구·동을 등록한다(짐작 금지 — scripts/lib/daejeon-areas.cjs).
  *   5. 장부에 한 줄 덧붙인다(entryHash·photosHash).
- *   6. python scripts/prerender-posts.py — 글 쪽·목록·RSS·누수 색인·누수 쪽 카드·구별 쪽·sitemap 을 다시 만든다.
+ *   6. python scripts/prerender-posts.py — 글 쪽·목록·RSS·누수 색인·누수 쪽 카드·구별 쪽·sitemap·홈(index.html) '최근 현장 기록' 칸을 다시 만든다.
  *   7. 새 글을 저장소 파일로 다시 검사하고(축소본 포함) 바뀐 파일을 짧게 알린다.
  * 검사·고정값 파일은 고치지 않는다 — 그다음은 node --test tests/published-posts.test.cjs 와 PR.
  */

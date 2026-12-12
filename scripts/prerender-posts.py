@@ -10,9 +10,11 @@
 2026-11-28: 공개한 뒤 내린 글의 옛 주소는 scripts/post-redirects.json 대로 새 글로 보내는 작은 쪽(noindex)으로 남긴다.
 2026-11-29: leak.html 의 #cases 카드 칸(scripts/leak-cards.json + site.json)과 sitemap.xml 의 글·목록·구별 쪽 줄도
 맞춘다 — 사례를 올릴 때 손으로 고치는 생성물이 없게(scripts/add-case.mjs 가 이 스크립트를 부른다).
+2026-12-11: index.html(홈) #realWork 의 '최근 현장 기록' 카드 칸(home-latest-cases 표시 사이)과 sitemap.xml 의 홈 줄 lastmod 도
+맞춘다 — 새 인테리어 현장 기록을 올리면 홈 카드가 같이 바뀐다.
 
 사용: data/site.json의 insights·reviews를 수정할 때마다 실행 후 posts/·rss.xml·
-data/leak-case-index.json·leak.html·area/·sitemap.xml을 함께 커밋한다.
+data/leak-case-index.json·leak.html·index.html·area/·sitemap.xml을 함께 커밋한다.
   python3 scripts/prerender-posts.py
 """
 import html
@@ -1238,8 +1240,110 @@ def write_leak_cards(insights):
 
 
 # ---------------------------------------------------------------------------
+# 홈(index.html #realWork '최근 현장 기록') 카드 — 2026-12-11 부터 생성물
+#
+# 왜: 홈의 실제 사례는 손으로 적은 글 링크 3건과 옛 카드 3장뿐이라, 새 사례를 올려도 홈은 그대로였다(12월 글 9편이 홈에 없었다).
+# 규칙: 공개 글 가운데 인테리어 현장 기록(사례 요약 있음 · 목록 묶음 'interior' · 표지가 assets/cases/*.jpg)을 목록 순서(날짜 내림차순)로 보며
+#   같은 장소(place.name)는 가장 최근 글 한 편만, HOME_LATEST_COUNT 장을 고른다 — scripts/lib/case-checks.cjs homeLatestPlan 과 같다.
+#   누수 글은 누수 쪽(leak.html #cases)에 카드가 있으므로 홈 칸에는 넣지 않는다. 장소 이름이 없는 글은 그 글 하나를 한 장소로 본다.
+# 카드 말: 굵은 줄 = 제목의 '｜' 앞, 작은 줄 = '｜' 뒤(없으면 소개글), 사진 꼬리표 = '실제 현장 · 날짜' — 지어내지 않고 글에 있는 말만 쓴다.
+# index.html 은 손으로 고치는 페이지지만 home-latest-cases 표시 사이만 생성물이다(표시가 없으면 건너뛴다 — tests/published-posts.test.cjs 가 잡는다).
+# ---------------------------------------------------------------------------
+HOME_LATEST_COUNT = 3
+HOME_LATEST_START = '        <!-- home-latest-cases:start'
+HOME_LATEST_END = '        <!-- home-latest-cases:end -->'
+HOME_LATEST_BUTTON = '현장 기록 보기'
+
+
+def home_latest_plan(insights):
+    """홈 '최근 현장 기록' 카드를 붙일 글 목록(순서대로). insights 는 생성기 목록 순서(공개 글·날짜 내림차순)."""
+    plan, seen = [], set()
+    for a in insights:
+        summary = a.get('caseSummary')
+        if not (isinstance(summary, dict) and summary) or case_group(a) != 'interior':
+            continue
+        if not CASE_RE.match(str(a.get('image') or '')):
+            continue
+        name = str((a.get('place') or {}).get('name') or '').strip()
+        key = 'place:' + name if name else 'slug:' + str(a.get('slug'))
+        if key in seen:
+            continue
+        seen.add(key)
+        plan.append(a)
+        if len(plan) == HOME_LATEST_COUNT:
+            break
+    return plan
+
+
+def home_latest_fields(a):
+    """카드의 굵은 줄·작은 줄 — 제목의 '｜' 앞뒤(뒤가 없으면 소개글)."""
+    title = str(a.get('title') or '').strip()
+    head, _, tail = title.partition('｜')
+    head, tail = head.strip(), tail.strip()
+    return {'title': head or title, 'desc': tail or str(a.get('excerpt') or '').strip()}
+
+
+def home_latest_card_html(a):
+    f = home_latest_fields(a)
+    img = str(a.get('image') or '')
+    slug = esc(a['slug'])
+    return (
+        f'            <a class="real-work-card" href="posts/{slug}.html">\n'
+        f'              <span class="real-work-photo"><img src="{esc(img)}"{case_extra(img, SIZES_CARD)} loading="lazy" decoding="async"'
+        f' alt="{esc(a.get("imageAlt") or a.get("title"))}" /><em>실제 현장 · {esc(a.get("date"))}</em></span>\n'
+        f'              <span class="real-work-copy"><strong>{esc(f["title"])}</strong><small>{esc(f["desc"])}</small><b>{HOME_LATEST_BUTTON} →</b></span>\n'
+        '            </a>\n')
+
+
+def home_latest_markup(plan):
+    """index.html 의 '최근 현장 기록' 칸 한 벌(시작·끝 표시 포함). 붙일 글이 없으면 hidden 으로 숨긴다."""
+    hidden = '' if plan else ' hidden'
+    return (
+        HOME_LATEST_START + ' — scripts/prerender-posts.py 가 data/site.json 의 최근 인테리어 현장 기록으로 그린다(같은 장소는 최근 글 한 편). 손으로 고치지 마라. -->\n'
+        f'        <div class="real-work-latest" id="latestCases"{hidden}>\n'
+        '          <div class="real-work-latest-head">\n'
+        '            <h3 id="latestCasesTitle">최근 현장 기록</h3>\n'
+        '            <a class="service-case-link" href="blog.html?category=interior">인테리어 사례 모아보기 →</a>\n'
+        '          </div>\n'
+        '          <div class="real-work-grid" id="latestCasesGrid">\n'
+        + ''.join(home_latest_card_html(a) for a in plan) +
+        '          </div>\n'
+        '        </div>\n'
+        + HOME_LATEST_END)
+
+
+def write_home_latest(insights):
+    """index.html 의 home-latest-cases 표시 사이를 다시 그린다. 카드를 붙인 글 목록을 돌려준다(홈 sitemap lastmod 에 쓴다).
+
+    칸을 그리지 못했으면(파일·표시 없음) 빈 목록 — 홈에 없는 카드 때문에 sitemap 홈 줄 날짜를 올리지 않는다.
+    """
+    plan = home_latest_plan(insights)
+    path = os.path.join(ROOT, 'index.html')
+    try:
+        with open(path, encoding='utf-8') as f:
+            src = f.read()
+    except FileNotFoundError:
+        print('건너뜀: index.html 이 없습니다')
+        return []
+    start = src.find(HOME_LATEST_START)
+    end = src.find(HOME_LATEST_END, start)
+    if start < 0 or end < 0:
+        print('건너뜀: index.html 에서 home-latest-cases 표시를 찾지 못했습니다')
+        return []
+    new = src[:start] + home_latest_markup(plan) + src[end + len(HOME_LATEST_END):]
+    if new == src:
+        print('index.html 최근 현장 기록 칸 변경 없음(%d장)' % len(plan))
+        return plan
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(new)
+    print('생성: index.html 최근 현장 기록 칸(%d장)' % len(plan))
+    return plan
+
+
+# ---------------------------------------------------------------------------
 # sitemap.xml — 2026-11-29 부터 이 함수가 글·목록·구별 쪽 줄을 맞춘다(그 밖의 줄은 손대지 않는다)
 #   blog.html lastmod = 공개 글의 최신 수정일(없으면 작업일), leak.html = 누수 쪽 카드 글의 최신 수정일,
+#   홈(맨 위 줄) = 홈 '최근 현장 기록' 카드 글의 최신 수정일(2026-12-11 — 지금 값이 더 늦으면 그대로 둔다. 홈은 손으로도 고치는 페이지다),
 #   area/<구>.html = 그 구 사례의 최신 수정일, posts/<slug>.html = 수정일(없으면 작업일) — 지금 값이 더 늦으면 그대로 둔다(옛 글 몇 편은
 #   사이트 전체 손질 날짜가 적혀 있다). 공개 글이 아닌 posts/ 줄은 뺀다. 새 글 줄은 목록 순서로 다음 글 줄 바로 앞에 넣는다.
 #   새 구별 쪽 줄은 구 순서대로 구별 쪽 줄들 사이(없으면 blog.html 줄 뒤)에 넣는다.
@@ -1252,8 +1356,8 @@ def sitemap_block(rel, lastmod, changefreq, priority):
             f'    <changefreq>{changefreq}</changefreq>\n    <priority>{priority}</priority>\n  </url>\n')
 
 
-def update_sitemap(src, insights, area_pages, carded):
-    """sitemap.xml 글자를 받아 새 글자를 돌려준다(쓰지 않는다 — 시험하기 쉽게)."""
+def update_sitemap(src, insights, area_pages, carded, home=None):
+    """sitemap.xml 글자를 받아 새 글자를 돌려준다(쓰지 않는다 — 시험하기 쉽게). home = 홈 '최근 현장 기록' 카드 글 목록."""
     first = src.find('  <url>\n')
     tail = src.rfind('</urlset>')
     if first < 0 or tail < 0:
@@ -1273,11 +1377,14 @@ def update_sitemap(src, insights, area_pages, carded):
     published = {a['slug']: a for a in insights}
     area_days = {f'area/{slug}.html': area_lastmod(items) for _, slug, items in area_pages}
     page_days = {'blog.html': latest_article_date(insights), 'leak.html': latest_article_date(carded)}
+    home_day = latest_article_date(home or [])
     out = []
     for block in blocks:
         rel = rel_of(block)
         if rel in page_days:
             block = set_lastmod(block, page_days[rel])
+        elif rel == '':
+            block = set_lastmod(block, home_day, keep_later=True)
         elif rel in area_days:
             block = set_lastmod(block, area_days[rel])
         elif rel and rel.startswith('posts/') and rel.endswith('.html'):
@@ -1319,11 +1426,11 @@ def update_sitemap(src, insights, area_pages, carded):
     return src[:first] + ''.join(out) + src[tail:]
 
 
-def write_sitemap(insights, area_pages, carded):
+def write_sitemap(insights, area_pages, carded, home=None):
     path = os.path.join(ROOT, 'sitemap.xml')
     with open(path, encoding='utf-8') as f:
         src = f.read()
-    new = update_sitemap(src, insights, area_pages, carded)
+    new = update_sitemap(src, insights, area_pages, carded, home)
     if new == src:
         print('sitemap.xml 변경 없음')
         return False
@@ -1404,8 +1511,9 @@ def main():
     write_leak_case_index(insights)
     write_leak_reviews(reviews)
     carded = write_leak_cards(insights)
+    home = write_home_latest(insights)
     write_area_pages(area_pages, areas)
-    write_sitemap(insights, area_pages, carded)
+    write_sitemap(insights, area_pages, carded, home)
     print(f'완료 · {len(insights)}건')
 
 

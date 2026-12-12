@@ -366,9 +366,34 @@ function leakCardPlan(insights, cards) {
   return plan.map((a) => a.slug);
 }
 
+/* ── 홈(index.html #realWork) '최근 현장 기록' 카드 ───────────────────────── */
+const HOME_LATEST_COUNT = 3;
+const HOME_CASE_IMAGE_RE = /^assets\/cases\/[A-Za-z0-9._-]+\.jpg$/;
+/**
+ * 홈 카드가 붙을 글 slug 순서 — scripts/prerender-posts.py home_latest_plan() 과 같은 규칙.
+ * 생성기 목록 순서(날짜 내림차순)로 훑어, 사례 요약이 있는 인테리어 현장 기록 가운데
+ * 대표 사진이 assets/cases/*.jpg 인 글을 장소(place.name)마다 가장 최근 한 편씩, 앞에서 HOME_LATEST_COUNT 편.
+ * 누수 사례는 누수 쪽 카드가, 안내 글은 사례 목록의 정보 칸이 맡는다.
+ */
+function homeLatestPlan(insights) {
+  const plan = [];
+  const seen = new Set();
+  for (const a of sortedPublished(insights)) {
+    if (!isCase(a) || caseGroup(a) !== 'interior') continue;
+    if (!HOME_CASE_IMAGE_RE.test(String(a.image || ''))) continue;
+    const name = String((a.place && a.place.name) || '').trim();
+    const key = name ? `place:${name}` : `slug:${a.slug}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    plan.push(a.slug);
+    if (plan.length === HOME_LATEST_COUNT) break;
+  }
+  return plan;
+}
+
 module.exports = {
   BUSINESS_PHONE, LEAK_CATEGORIES, PHOTO_MAX_BYTES, PHOTO_MAX_LONG_SIDE, VARIANT_WIDTHS, SLUG_RE, TEXT_RULES,
   sha256, entryHash, findHiddenAll, hiddenMatcher, isPublished, isCase, validDay, serviceOf, caseGroup, sortedPublished, featuredSlug, latestDay, insertIndex,
   mediaFiles, photosHash, textOf, inspectJpeg, variantPath, photoViolations, structureViolations, entryViolations,
-  resolvePath, stripRendered, postRuleViolations, applyExemptions, leakCardPlan,
+  resolvePath, stripRendered, postRuleViolations, applyExemptions, leakCardPlan, HOME_LATEST_COUNT, homeLatestPlan,
 };
