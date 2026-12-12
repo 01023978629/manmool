@@ -11361,6 +11361,59 @@
   },
   "insights": [
     {
+      "slug": "daejeon-restaurant-vent-relocation-fan-replacement-20261211",
+      "title": "대전 대종로 식당 환기구 이설·환풍기 교체｜배기 소음으로 접수한 현장",
+      "category": "상가 설비 보수",
+      "service": "interior",
+      "date": "2026-12-11",
+      "readMin": 2,
+      "cover": "#56656a",
+      "published": true,
+      "image": "assets/cases/daejeon-restaurant-vent-relocation-fan-replacement-20261211-01.jpg",
+      "imageAlt": "외부 벽과 지붕 아래를 따라 이어지는 식당 배기 덕트",
+      "excerpt": "대전 대종로의 식당에서 환기구 소음이 제기돼 환기구 위치를 옮기고 환풍기를 교체했습니다. 현장 사진으로 외부 덕트 경로와 연결 구간을 정리했습니다.",
+      "place": {
+        "name": "대전 대종로"
+      },
+      "caseSummary": {
+        "site": "대전 대종로 식당",
+        "issue": "환기구 소음",
+        "work": "환기구 이설·환풍기 교체",
+        "result": "작업 완료 기록과 외부 덕트 연결 구간 사진 확인"
+      },
+      "body": [
+        {
+          "h": "환기구 소음으로 접수한 현장",
+          "p": "식당 환기구에서 소음이 난다는 연락을 받고 작업한 현장입니다. 외부 벽과 지붕 아래로 이어지는 배기 덕트가 보이는 곳으로, 환기구 이설과 환풍기 교체를 진행했습니다.",
+          "img": "assets/cases/daejeon-restaurant-vent-relocation-fan-replacement-20261211-01.jpg",
+          "imgAlt": "외부 벽과 지붕 아래를 따라 이어지는 식당 배기 덕트",
+          "imgCaption": "외부 벽과 지붕 아래를 따라 이어지는 식당 배기 덕트"
+        },
+        {
+          "h": "환기구 위치 조정과 환풍기 교체",
+          "p": "작업 기록에는 환기구 이설과 환풍기 교체가 완료로 남아 있습니다. 현장 사진에서는 외부 벽을 따라 이어진 덕트와 꺾여 내려가는 연결 구간을 볼 수 있습니다.",
+          "img": "assets/cases/daejeon-restaurant-vent-relocation-fan-replacement-20261211-02.jpg",
+          "imgAlt": "외부 벽을 따라 이어지는 덕트와 아래로 향하는 연결부",
+          "imgCaption": "외부 벽을 따라 이어지는 덕트와 아래로 향하는 연결부"
+        },
+        {
+          "h": "지붕 아래 덕트 연결 구간",
+          "p": "사진에는 지붕 아래에서 방향이 바뀌는 덕트 구간도 남아 있습니다.",
+          "img": "assets/cases/daejeon-restaurant-vent-relocation-fan-replacement-20261211-03.jpg",
+          "imgAlt": "지붕 아래에서 방향이 바뀌고 이어지는 금속 덕트",
+          "imgCaption": "지붕 아래에서 방향이 바뀌고 이어지는 금속 덕트"
+        }
+      ],
+      "consultation": {
+        "photos": "환풍기와 연결부 사진, 배기 덕트가 어디로 이어지는지 보이는 사진을 보내 주세요.",
+        "scope": "환풍기를 바꿀지와 덕트 위치를 옮길 구간이 있는지 현장에서 확인합니다."
+      },
+      "relatedSlugs": [
+        "dunsan-shop-front-deck-board-repair-20261021",
+        "daejeon-cafe-restroom-remodel"
+      ]
+    },
+    {
       "slug": "doan-hanrabivaldi-leak-valve-replacement-20261210",
       "title": "대전 도안동 한라비발디 분배기 위 새는 밸브 교체｜빨간 손잡이 밸브 자리에 새 레버식 밸브",
       "category": "방수·설비",
