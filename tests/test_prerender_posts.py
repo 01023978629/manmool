@@ -411,6 +411,35 @@ class TopicPageTests(unittest.TestCase):
         self.assertNotIn('\n      </div>', with_nav.split('case-topic-links')[1].split('</nav>')[0],
                          'blog.html 목록 끝 표시(6칸 </div>)가 주제별 링크 안에 생기면 생성기가 목록을 잘못 자른다')
 
+    def test_post_links_to_the_topic_pages_it_is_in_and_to_no_other(self):
+        # 2026-12-12: 글 끝 '공정·지역 모아 보기' 줄 — 그 글이 든 쪽만, 표에 적힌 순서, 쪽 이름('○○ 현장 기록') 그대로.
+        topics = dict(self.topics, waterproof=dict(self.topics['waterproof'], label='방수 <b>'))
+        insights = self.insights + [self.case('water-b', '2026-10-30', '가상동 옥상 방수')]
+        pages = PRERENDER.topic_pages_for(insights, topics)
+        links = PRERENDER.topic_links_by_slug(pages)
+        self.assertEqual(links['pipe-b'], [('rain-pipe', '우수관'), ('waterproof', '방수 <b>')], '두 쪽에 든 글은 표 순서대로 둘 다')
+        self.assertEqual(links['pipe-a'], [('rain-pipe', '우수관')])
+        self.assertEqual(links['sejong-b'], [('sejong', '세종')], '장소 이름으로 든 글도 길이 있다')
+        self.assertNotIn('body-only', links, '어느 쪽에도 없는 글은 길이 없다')
+        self.assertNotIn('guide', links, '안내 글은 쪽에 들지 않으니 길도 없다')
+        self.assertEqual(PRERENDER.topic_links_by_slug([]), {})
+        by_slug = {a['slug']: a for a in insights}
+        page = PRERENDER.article_html(by_slug['pipe-b'], insights, ('서구', 'daejeon-seo-gu'), topic_links=links['pipe-b'])
+        line = ('<p class="post-area-link post-topic-links">공정·지역 모아 보기: '
+                '<a href="../topic/rain-pipe.html">우수관 현장 기록</a> · '
+                '<a href="../topic/waterproof.html">방수 &lt;b&gt; 현장 기록</a></p>')
+        self.assertEqual(page.count(line), 1)
+        self.assertEqual(page.count('../topic/'), 2)
+        self.assertLess(page.index('<div class="post-cta">'), page.index('../area/daejeon-seo-gu.html'))
+        self.assertLess(page.index('../area/daejeon-seo-gu.html'), page.index('post-topic-links'), '구별 링크 바로 아래')
+        self.assertLess(page.index('post-topic-links'), page.index('</article>'))
+        alone = PRERENDER.article_html(by_slug['pipe-a'], insights, topic_links=links['pipe-a'])
+        self.assertIn('공정·지역 모아 보기: <a href="../topic/rain-pipe.html">우수관 현장 기록</a></p>', alone)
+        self.assertNotIn('../area/', alone)
+        for plain in (PRERENDER.article_html(by_slug['pipe-a'], insights), PRERENDER.article_html(by_slug['pipe-a'], insights, topic_links=[])):
+            self.assertNotIn('post-topic-links', plain)
+            self.assertNotIn('../topic/', plain)
+
     def test_current_repository_topic_pages_are_already_up_to_date(self):
         site = __import__('json').loads((ROOT / 'data' / 'site.json').read_text(encoding='utf-8'))
         insights = sorted([a for a in site['insights'] if a.get('published', True) is not False],
@@ -420,6 +449,14 @@ class TopicPageTests(unittest.TestCase):
         for slug, topic, items in pages:
             self.assertEqual((ROOT / 'topic' / f'{slug}.html').read_text(encoding='utf-8'), PRERENDER.topic_html(slug, topic, items, pages),
                              f'topic/{slug}.html 이 생성기 결과와 다르다 — python3 scripts/prerender-posts.py')
+        # 2026-12-12: 글의 '공정·지역 모아 보기' 줄도 생성기 결과와 같은지(글 쪽 전체 비교는 워크플로의 생성물 비교가 한다).
+        links = PRERENDER.topic_links_by_slug(pages)
+        self.assertGreater(len(links), 0)
+        for a in insights:
+            page = (ROOT / 'posts' / f"{a['slug']}.html").read_text(encoding='utf-8')
+            want = links.get(a['slug'], [])
+            self.assertEqual(__import__('re').findall(r'href="\.\./topic/([a-z0-9-]+)\.html"', page), [slug for slug, _ in want],
+                             f"posts/{a['slug']}.html 의 모아 보기 줄이 주제별 쪽과 다르다 — python3 scripts/prerender-posts.py")
 
 
 class PostRedirectTests(unittest.TestCase):

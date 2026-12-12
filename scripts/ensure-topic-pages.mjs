@@ -9,6 +9,7 @@
  *  ③ 섞인 글·빠진 글 — 쪽의 카드가 규칙으로 고른 사례(최신순)와 다르다. 카드 글의 제목·장소에 낱말이 없다.
  *  ④ 지어낸 내용 — 쪽에 금액·협력사 이름·좌표가 들어갔다(사례 글에 없는 말).
  *  ⑤ 끊긴 길 — sitemap(lastmod = 그 주제 사례 최신 수정일)·블로그 목록 링크·공개 허용목록(PUBLIC_TREE_RULES)이 쪽 목록과 어긋난다.
+ *  ⑥ 글의 '공정·지역 모아 보기' 줄(2026-12-12) — 그 글이 든 쪽만, 표 순서대로, 쪽 이름 그대로. 쪽에 없는 글에 줄이 있거나 든 글에 줄이 없다.
  * 워크플로의 생성물 비교(git diff -- … area …)에는 topic/ 이 없다 — 그래서 ②·③·⑤ 를 이 검사가 파일 내용으로 직접 본다.
  */
 import fs from 'node:fs';
@@ -136,9 +137,29 @@ check(blogNavs.length === (expected.length ? 1 : 0)
 check(PUBLIC_TREE_RULES.has('topic') && PUBLIC_TREE_RULES.get('topic').test('x.html') && !PUBLIC_TREE_RULES.get('topic').test('x.json'),
   'scripts/pages-artifact-policy.mjs PUBLIC_TREE_RULES 에 topic(.html 만)이 없다 — 쪽이 배포에서 조용히 빠진다', '공개 허용목록 topic');
 
+/* ⑥ 글의 '공정·지역 모아 보기' 줄 — 그 글이 든 쪽만, 표 순서대로(2026-12-12) */
+let linkedPosts = 0;
+for (const a of published) {
+  const postFile = `posts/${a.slug}.html`;
+  if (!exists(postFile)) continue;
+  const html = read(postFile);
+  const want = expected.filter((p) => p.items.includes(a));
+  const lines = [...html.matchAll(/<p class="post-area-link post-topic-links">([\s\S]*?)<\/p>/g)].map((m) => m[1]);
+  const wantLine = '공정·지역 모아 보기: ' + want.map((p) => `<a href="../topic/${p.slug}.html">${escHtml(p.topic.label)} 현장 기록</a>`).join(' · ');
+  const hrefs = [...html.matchAll(/href="\.\.\/topic\/([^"]*)"/g)].map((m) => m[1]);
+  check(want.length
+    ? lines.length === 1 && lines[0] === wantLine && JSON.stringify(hrefs) === JSON.stringify(want.map((p) => `${p.slug}.html`))
+    : lines.length === 0 && hrefs.length === 0,
+  `${postFile}: '공정·지역 모아 보기' 줄이 ${want.length ? `[${want.map((p) => p.file).join(', ')}]` : '없어야 하는데'} 와 다르다 — python3 scripts/prerender-posts.py`,
+  `${a.slug} 주제별 모아 보기`);
+  if (want.length) linkedPosts += 1;
+}
+const inSomePage = new Set(expected.flatMap((p) => p.items.map((a) => a.slug))).size;
+check(linkedPosts === inSomePage, `주제별 쪽에 든 사례 ${inSomePage}편 가운데 글 쪽이 있는 것은 ${linkedPosts}편뿐이다 — python3 scripts/prerender-posts.py`, '쪽에 든 사례마다 글 쪽 있음');
+
 if (fail.length) {
   console.error(`✗ 주제별 현장 기록 ${fail.length}건 문제`);
   fail.forEach((x) => console.error('  - ' + x));
   process.exit(1);
 }
-console.log(`✓ 주제별 현장 기록 정상 — 쪽 ${expected.length}장(${expected.map((p) => `${p.topic.label} ${p.items.length}`).join(' · ')}) · 확인 ${ok.length}건`);
+console.log(`✓ 주제별 현장 기록 정상 — 쪽 ${expected.length}장(${expected.map((p) => `${p.topic.label} ${p.items.length}`).join(' · ')}) · 모아 보기 줄이 있는 글 ${linkedPosts}편 · 확인 ${ok.length}건`);
