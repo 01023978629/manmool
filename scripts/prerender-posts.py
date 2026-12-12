@@ -306,7 +306,7 @@ def write_rss(insights):
     print('생성: rss.xml(%d건)' % len(insights))
 
 
-def article_html(a, insights, area_link=None, extras=None):
+def article_html(a, insights, area_link=None, extras=None, topic_links=None):
     url = f'{BASE}/posts/{a["slug"]}.html'
     keywords, naver_blog = post_extras(a['slug'], extras)
     keywords_meta = f'\n  <meta name="keywords" content="{esc(", ".join(keywords))}" />' if keywords else ''
@@ -460,6 +460,14 @@ def article_html(a, insights, area_link=None, extras=None):
     if area_link:
         cta_html += (f'\n          <p class="post-area-link"><a href="../area/{esc(area_link[1])}.html">'
                      f'대전 {esc(area_link[0])} 현장 기록 모아 보기 →</a></p>')
+    # 이 글이 주제별 현장 기록 쪽(topic/)에 들어 있으면 그 쪽들로 가는 길을 한 줄로 둔다(2026-12-12).
+    # 구별 링크와 같은 CSS(.post-area-link)를 쓴다 — 새 CSS 없음. 이름은 쪽 제목('○○ 현장 기록') 그대로, 건수는 적지 않는다
+    # (건수를 적으면 사례를 하나 올릴 때마다 같은 주제의 옛 글이 전부 바뀐다).
+    if topic_links:
+        cta_html += ('\n          <p class="post-area-link post-topic-links">공정·지역 모아 보기: '
+                     + ' · '.join(f'<a href="../topic/{esc(slug)}.html">{esc(label)} 현장 기록</a>'
+                                  for slug, label in topic_links)
+                     + '</p>')
 
     return f'''<!DOCTYPE html>
 <html lang="ko">
@@ -1092,7 +1100,8 @@ def write_area_pages(area_pages, areas):
 # scripts/ensure-topic-pages.mjs 가 글자로 다시 확인). kind 는 "work"(공정 낱말)·"place"(지역 이름) 둘이고 머리 문장만 다르다.
 # 쪽은 사례가 TOPIC_MIN_CASES 건 이상인 주제만 만든다(얇은 쪽 방지). 쪽 내용은 사실만: 사례 목록(제목·소개·날짜·공정)·
 # 서비스 링크·연락처. 꼴과 CSS 는 구별 쪽(area/)과 같은 것을 쓴다(collection_page_html — 새 CSS 없음).
-# 길: blog.html 목록 머리(구별 기록 링크 아래)와 sitemap.xml. 글 쪽(posts/)에는 링크를 두지 않는다.
+# 길: blog.html 목록 머리(구별 기록 링크 아래)·sitemap.xml·그 쪽에 든 사례 글 끝의 '공정·지역 모아 보기' 줄(2026-12-12,
+# article_html 의 topic_links — 구별 '모아 보기' 링크 바로 아래).
 # ---------------------------------------------------------------------------
 TOPIC_MIN_CASES = 3
 TOPIC_SLUG = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
@@ -1133,6 +1142,15 @@ def topic_pages_for(insights, topics):
         if len(items) >= TOPIC_MIN_CASES:
             pages.append((slug, topic, items))
     return pages
+
+
+def topic_links_by_slug(topic_pages):
+    """{글 slug: [(쪽 slug, 주제 이름)]} — 글이 들어 있는 주제별 쪽만, 표에 적힌 순서. 글 끝 '모아 보기' 줄이 쓴다."""
+    links = {}
+    for slug, topic, items in topic_pages:
+        for a in items:
+            links.setdefault(a['slug'], []).append((slug, str(topic['label']).strip()))
+    return links
 
 
 def topic_lastmod(items):
@@ -1648,13 +1666,14 @@ def main():
     area_pages = area_pages_for(insights, areas)
     area_link_by_slug = {a['slug']: (gu, slug) for gu, slug, items in area_pages for a in items}
     topic_pages = topic_pages_for(insights, load_post_topics())
+    topic_links = topic_links_by_slug(topic_pages)
     outdir = os.path.join(ROOT, 'posts')
     os.makedirs(outdir, exist_ok=True)
     known = set()
     for a in insights:
         path = os.path.join(outdir, a['slug'] + '.html')
         with open(path, 'w', encoding='utf-8') as f:
-            f.write(article_html(a, insights, area_link_by_slug.get(a['slug'])))
+            f.write(article_html(a, insights, area_link_by_slug.get(a['slug']), topic_links=topic_links.get(a['slug'])))
         known.add(a['slug'] + '.html')
         print('생성:', os.path.relpath(path, ROOT))
     # 2026-11-28: 공개한 뒤 내린 글의 옛 주소는 새 글로 보내는 작은 쪽으로 남긴다(scripts/post-redirects.json).
