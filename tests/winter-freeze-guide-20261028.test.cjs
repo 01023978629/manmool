@@ -11,7 +11,8 @@ const hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).
 const SLUG = 'winter-pipe-freeze-prevention-november';
 // 2026-11-29: 이 글 밖 글 묶음 고정(건수·해시)과 site.json 나머지 데이터 고정은 은퇴 — 장부(tests/fixtures/published-posts.json: 글마다 entryHash·photosHash, siteRestHash)와 tests/published-posts.test.cjs 가 맡는다.
 // 사례 작성/정보글 폴더의 정본(insights-entry.json)에서 published 만 true 로 바꾼 객체.
-const ENTRY_HASH = '32e78c0ee197e90914a1b0350629cd0acb28c7ac6eb94ed19c2b3f24f51481cc';
+// 2026-12-13(만물웹 전체 손보기, 대표 요청): 제목만 '11월 동파 예방｜대전 아파트 베란다·보일러 배관 4곳 점검'으로 줄였다 — 본문·사진·날짜는 그대로라 해시만 다시 고정(origin/main d696d10 에서 종전값 32e78c0e… 확인).
+const ENTRY_HASH = '32c4c833dd1e38885b689dda5c18b9ac3483c00a1bd88c7e9ac37d3ca610b8da';
 const PHOTOS = ['assets/cases/seonbi-20260929-08.jpg', 'assets/cases/seonbi-20260929-01.jpg',
   'assets/cases/pyeonghaneul-leak-8.jpg', 'assets/cases/pyeonghaneul-leak-cover.jpg'];
 const RELATED = ['seonbi-boiler-pipe-leak-repair-20260929', 'pyeonghaneul-apartment-leak-repair-20260909', 'rainy-season-waterproof-check'];
