@@ -21,6 +21,8 @@ const targets=["samho-apartment-rain-pipe-repair-202609","samho-apartment-rain-p
 // 사진에 보이지 않는 지역·단지 이름만 뺐다 — 사진 파일·순서·캡션·장소·날짜는 그대로라 facts 해시만 다시 고정(origin/main d696d10 의 site.json 으로 종전값 ab1077b6… 확인).
 // 2026-12-13(만물웹 전체 손보기, 대표 요청 '만물웹 모든 것을 수정해줘'): 정보글 4개만 고쳤다 — '견적서 비교' 첫 문단 인사말을 빼고 첫 문장을 바로 답하게, 'bathroom-waterproof-signs' 표지 사진 설명에서 '꼼꼼하게' 빼기,
 // 'leak-insurance-guide'·'partial-vs-full-remodel' 제목의 '—'를 '｜'로. 사진·순서·장소·날짜·updated 는 그대로라 protected 해시만 다시 고정(origin/main d696d10 의 site.json 으로 종전값 84b312f6… 확인, 이 묶음에서 바뀐 글 객체는 이 4개뿐).
+// 2026-12-13(지역 표기, 대표 확인 '1.맞아 2.동 구는 괜찮아 3.맞아'): 9/25 삼호아파트 두 세대 글의 장소를 '대전 대덕구 법동 삼호아파트'로, 6/24·8/15 태산그린 두 글의 장소를
+// 11/13 글과 같은 '충북 청주시 상당구 용암동 태산그린아파트'로 바로잡았다 — 사진·순서·사진 설명·날짜는 그대로라 facts 해시만 다시 고정(origin/main 2265175 의 site.json 으로 종전값 919fa4ac… 확인, 바뀐 글 객체는 이 4개뿐).
 const protectedSlugs=["chungmu-heating-rust-water-flushing-20260930","chungmu-heating-manifold-installation-20260930","seonbi-boiler-pipe-leak-repair-20260929","doan-central-bathroom-pipe-waterproof-20260923","jinjam-town-rain-pipe-repair-202609","interior-quote-contract-comparison","wallpaper-silk-paper","flooring-lifestyle","kitchen-countertop-under-sink","bathroom-tile-grout-slope","carpentry-storage-partition-molding","electrical-before-wallpaper","renovation-while-occupied","renovation-process-sequence","leak-insurance-guide","apt-office-repair-partner","rainy-season-waterproof-check","apt-office-construction-notice","budget-guide-34py","warranty-5-checks","contract-checklist","ai-operated-interior","bathroom-waterproof-signs","partial-vs-full-remodel","warranty-periods-by-work","extra-work-dispute-prevention"];
 const splitSlug='yeolmae-extension-floor-screed';
 const hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -37,9 +39,9 @@ test('승인 범위: 기존 5개·안내 21개·카탈로그·기존 URL 순서�
   assert.equal(hash(site.insights.filter(a=>protectedSlugs.includes(a.slug))),'b87953ffbdb0db0ad7d525fca993afd697e78ec9f61d6420ab6c35fbb0b6ae63');
   // site.json 의 insights 밖(회사·FAQ…) 고정은 장부 siteRestHash 로 옮겼다(2026-11-29).
   assert.equal(hash(legacyInsights.filter(a=>a.slug!==splitSlug).map(a=>a.slug)),'0366b289dad2cdc3a506f0e3c7c0c87a2e8c85921bdde330c8dfc8caf519dfdd');
-  assert.equal(hash(facts(site.insights)),'919fa4ac0969a769d96ed5ebb33c396c4c10694a1118e50c81a989c3b14afd81');
+  assert.equal(hash(facts(site.insights)),'2014e50267ea11f543ded11f3cad516e4174b9b1ffe53a079786a5eb90488d7d');
   const mutated=structuredClone(site.insights);mutated.find(a=>a.slug===targets[0]).body.reverse();
-  assert.notEqual(hash(facts(mutated)),'919fa4ac0969a769d96ed5ebb33c396c4c10694a1118e50c81a989c3b14afd81');
+  assert.notEqual(hash(facts(mutated)),'2014e50267ea11f543ded11f3cad516e4174b9b1ffe53a079786a5eb90488d7d');
   const altered=structuredClone(site.insights);altered.find(a=>a.slug===protectedSlugs[0]).title+='변이';
   assert.notEqual(hash(altered.filter(a=>protectedSlugs.includes(a.slug))),'b87953ffbdb0db0ad7d525fca993afd697e78ec9f61d6420ab6c35fbb0b6ae63');
 });
