@@ -17,6 +17,8 @@ const targets=["samho-apartment-rain-pipe-repair-202609","samho-apartment-rain-p
 // 제목·소개글(title·excerpt)만 고쳤다 — 본문·사진·장소·날짜·updated 는 그대로, 개수도 그대로라 해시만 다시 고정(origin/main b9c79a9 의 site.json 으로 종전값 3e629ab3… 확인, 바뀐 글 객체는 이 5개뿐).
 // 2026-12-11(검색 키워드 2차, 대표 요청 '본문도 다듬어줘'): 같은 5개 글의 본문 소제목(h)·첫 문장(p)만 검색어에 맞춰 다듬었다 — 사진·사진 설명·요약·상담 칸·장소·날짜·updated 는 그대로, 문단 수도 그대로.
 // 개수는 그대로라 해시만 다시 고정(origin/main 77a3447 의 site.json 으로 종전값 dcb73970… 확인, 바뀐 글 객체는 이 5개뿐).
+// 2026-12-13(만물웹 사례 손보기, 대표 요청): 이 묶음 4개 글(목동 트렌치·오류동 삼성아파트 욕실 천장·문화동 마당 수도·평화로운아파트)의 사진 설명(imageAlt·첫 사진 imgAlt)에서
+// 사진에 보이지 않는 지역·단지 이름만 뺐다 — 사진 파일·순서·캡션·장소·날짜는 그대로라 facts 해시만 다시 고정(origin/main d696d10 의 site.json 으로 종전값 ab1077b6… 확인).
 const protectedSlugs=["chungmu-heating-rust-water-flushing-20260930","chungmu-heating-manifold-installation-20260930","seonbi-boiler-pipe-leak-repair-20260929","doan-central-bathroom-pipe-waterproof-20260923","jinjam-town-rain-pipe-repair-202609","interior-quote-contract-comparison","wallpaper-silk-paper","flooring-lifestyle","kitchen-countertop-under-sink","bathroom-tile-grout-slope","carpentry-storage-partition-molding","electrical-before-wallpaper","renovation-while-occupied","renovation-process-sequence","leak-insurance-guide","apt-office-repair-partner","rainy-season-waterproof-check","apt-office-construction-notice","budget-guide-34py","warranty-5-checks","contract-checklist","ai-operated-interior","bathroom-waterproof-signs","partial-vs-full-remodel","warranty-periods-by-work","extra-work-dispute-prevention"];
 const splitSlug='yeolmae-extension-floor-screed';
 const hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -33,9 +35,9 @@ test('승인 범위: 기존 5개·안내 21개·카탈로그·기존 URL 순서�
   assert.equal(hash(site.insights.filter(a=>protectedSlugs.includes(a.slug))),'84b312f60d0183c40b29de54d29a392f3fd6f1e79065f087631694741fbacc6e');
   // site.json 의 insights 밖(회사·FAQ…) 고정은 장부 siteRestHash 로 옮겼다(2026-11-29).
   assert.equal(hash(legacyInsights.filter(a=>a.slug!==splitSlug).map(a=>a.slug)),'0366b289dad2cdc3a506f0e3c7c0c87a2e8c85921bdde330c8dfc8caf519dfdd');
-  assert.equal(hash(facts(site.insights)),'ab1077b60ac78b45efa3dad0a1e61b0a0c84eccb7a9ed59aa6eab94f1dde5642');
+  assert.equal(hash(facts(site.insights)),'919fa4ac0969a769d96ed5ebb33c396c4c10694a1118e50c81a989c3b14afd81');
   const mutated=structuredClone(site.insights);mutated.find(a=>a.slug===targets[0]).body.reverse();
-  assert.notEqual(hash(facts(mutated)),'ab1077b60ac78b45efa3dad0a1e61b0a0c84eccb7a9ed59aa6eab94f1dde5642');
+  assert.notEqual(hash(facts(mutated)),'919fa4ac0969a769d96ed5ebb33c396c4c10694a1118e50c81a989c3b14afd81');
   const altered=structuredClone(site.insights);altered.find(a=>a.slug===protectedSlugs[0]).title+='변이';
   assert.notEqual(hash(altered.filter(a=>protectedSlugs.includes(a.slug))),'84b312f60d0183c40b29de54d29a392f3fd6f1e79065f087631694741fbacc6e');
 });
