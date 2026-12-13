@@ -91,6 +91,25 @@ check(bizMentions >= 3, `본문 사업자번호 표기가 ${bizMentions}곳뿐�
     if (kakao) check(same.includes(kakao), `index.html sameAs 에 카카오 채널(${kakao})이 없다 — config.json 은 ready:true 다`, 'sameAs 카카오 채널');
     for (const u of same) check(/^https:\/\//.test(u) && !/example|TODO|xxx/i.test(u), `index.html sameAs 에 자리표시자 주소가 있다: ${u}`, `sameAs ${u}`);
   }
+  // 2026-12-14: 로컬 스키마의 엔티티 식별자·로고·좌표. 좌표는 리포트 예시값이 아니라
+  // 네이버 플레이스(2016875023)의 실제 좌표(36.3076719, 127.4417654)를 소수 5자리로 적었다.
+  // 값이 빠지거나 대전 밖 좌표가 들어가면 AI·검색엔진이 "대전 중구 어디"를 못 읽는다.
+  const bizNode = [...idx.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map((x) => { try { return JSON.parse(x[1]); } catch (e) { return null; } })
+    .find((o) => o && o['@type'] === 'HomeAndConstructionBusiness');
+  check(!!bizNode, 'index.html 에서 HomeAndConstructionBusiness 노드를 찾지 못했다', 'index.html 업체 노드 확인');
+  if (bizNode) {
+    check(bizNode['@id'] === 'https://01023978629.github.io/manmool/#business',
+      `index.html 업체 노드의 @id 가 엔티티 주소가 아니다(${bizNode['@id'] || '없음'}) — 같은 업체를 페이지마다 하나로 묶지 못한다`, '업체 @id');
+    check(typeof bizNode.logo === 'string' && /^https:\/\/\S+\.(?:png|jpe?g|svg|webp)$/i.test(bizNode.logo),
+      `index.html 업체 노드 logo 가 이미지 주소가 아니다(${bizNode.logo || '없음'})`, '업체 logo');
+    const geo = bizNode.geo || {};
+    const lat = String(geo.latitude ?? ''), lon = String(geo.longitude ?? '');
+    check(geo['@type'] === 'GeoCoordinates' && /^\d+\.\d{5,}$/.test(lat) && /^\d+\.\d{5,}$/.test(lon),
+      `index.html geo 가 GeoCoordinates 소수 5자리 이상이 아니다(${lat}, ${lon})`, `업체 geo ${lat}, ${lon}`);
+    check(Math.abs(Number(lat) - 36.3) < 0.3 && Math.abs(Number(lon) - 127.44) < 0.3,
+      `index.html geo 좌표(${lat}, ${lon})가 대전 범위 밖이다 — 네이버 플레이스 실제 좌표로 다시 확인하라`, '업체 geo 대전 범위');
+  }
 }
 
 console.log('\n===== 업체 정보 일관성 검증 =====');

@@ -105,11 +105,11 @@ for (const item of published) {
 // 4. 목록 첫 핵심 이미지만 우선 로딩하고 나머지는 스크롤 시점에 받는다.
 const blogRoot = elementBlock(blog, '<div class="container" id="blogRoot"', 'div');
 const listImages = [...blogRoot.matchAll(/<img class="ic-image"[^>]*>/g)].map((m) => m[0]);
-check(/<title>누수·배관 사례와 인테리어 기록/.test(blog)
-    && /<h1>현장에서 한 일을 사진과 함께 기록합니다<\/h1>/.test(blogRoot)
-    && /누수·배관 실제 현장과 인테리어 공정/.test(blogRoot),
-  '블로그 제목이 누수 우선 서비스와 인테리어 보조 범위를 함께 설명하지 않는다',
-  '블로그 제목이 누수 우선·인테리어 보조 범위를 설명');
+check(/<title>[^<]*대전[^<]*누수[^<]*인테리어/.test(blog)
+    && /<h1>대전 누수·배관·인테리어/.test(blogRoot)
+    && /대전 누수·배관 실제 현장과 인테리어 공정/.test(blogRoot),
+  '블로그 제목이 대전 지역과 누수 우선·인테리어 보조 범위를 함께 설명하지 않는다',
+  '블로그 제목이 대전 지역·누수 우선·인테리어 보조 범위를 설명');
 check(listImages.length === published.filter((item) => item.image).length,
   `블로그 정적 목록 이미지 수(${listImages.length})가 공개 글 이미지 수와 다르다`,
   '블로그 정적 목록 이미지 수 일치');

@@ -121,7 +121,7 @@
   };
 
   function renderList(list) {
-    document.title = '누수·배관 사례와 인테리어 기록 · 만물인테리어';
+    document.title = '대전 누수·배관·인테리어 현장 기록 · 만물인테리어';
     list = list.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))); // 최신순
     // 첫 사진은 최신 글이 아니라 누수 → 인테리어 → 정보의 실제 표시 순서로 찾는다.
     const priorityArticle = caseGroups.flatMap(([key]) => list.filter(a => caseGroup(a) === key)).find(a => a.image);
@@ -129,8 +129,8 @@
       <div class="case-editorial-header">
       <div class="section-head">
         <span class="eyebrow">ACTUAL WORK</span>
-        <h1>현장에서 한 일을 사진과 함께 기록합니다</h1>
-        <p class="section-sub">누수·배관 실제 현장과 인테리어 공정, 견적·보증 안내를 분야별로 확인하세요.</p>
+        <h1>대전 누수·배관·인테리어 — 현장에서 한 일을 사진과 함께 기록합니다</h1>
+        <p class="section-sub">대전 누수·배관 실제 현장과 인테리어 공정, 견적·보증 안내를 분야별로 확인하세요.</p>
       </div>
       <aside class="case-archive-summary" aria-label="공개 기록 분야별 편수">
         <p>시공 사례와 공사 안내 · 공개 기록</p><dl>
