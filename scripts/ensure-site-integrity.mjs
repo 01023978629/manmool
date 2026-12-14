@@ -133,6 +133,31 @@ const isInternal = (src) => /name="robots"[^>]*content="[^"]*noindex/.test(src);
   }
 }
 
+/* ⓪-2 디자인 시안 쪽(designs/*.html)이 홈에서 닿는가 (고아 쪽 방지) ------------
+ * 2026-12-14 SEO 진단: designs/ 8쪽은 index.html·blog.html 어느 정적 HTML 에서도
+ * 링크가 없어 sitemap 으로만 발견됐다(고아 페이지 — 크롤 우선순위·AI 인용에 불리).
+ * 홈 카탈로그 300장은 JS 가 그려서 크롤러에게는 링크가 없다. scripts/prerender-designs.py 가
+ * index.html 의 design-hub 표지 사이에 대표 8쪽 링크를 만들고, 이 검사가 그 링크가
+ * designs/ 의 모든 쪽을 덮는지 본다(쪽이 늘면 링크도 같이 늘어야 한다). */
+{
+  const dir = path.join(ROOT, 'designs');
+  const idx = readIf('index.html') || '';
+  const pages = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.html')) : [];
+  const start = idx.indexOf('<!-- design-hub:start');
+  const end = idx.indexOf('<!-- design-hub:end', start + 1);
+  checked++;
+  if (start < 0 || end < 0) {
+    fail.push('index.html 에 design-hub 표지가 없다 — designs/ 링크를 만드는 자리다(scripts/prerender-designs.py)');
+  } else {
+    const hub = idx.slice(start, end);
+    for (const f of pages) {
+      checked++;
+      if (!hub.includes(`href="designs/${f}"`))
+        fail.push(`designs/${f} 로 가는 링크가 홈 design-hub 에 없다 — 고아 페이지다. python3 scripts/prerender-designs.py 를 돌려라`);
+    }
+  }
+}
+
 /* 개인정보 판별 규칙은 js/pii-rules.js 가 정본이다. 여기에 사본을 두면
  * 등록 화면은 막는데 배포 검사는 통과시키는(또는 그 반대) 일이 생긴다. */
 const PII_RULES = (() => {

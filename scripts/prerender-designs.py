@@ -133,3 +133,43 @@ for sp, (_k, x) in best.items():
     print('생성:', f'designs/{slug}.html', f'({sp})')
 
 print('완료 ·', len(made), '건 — sitemap 에 designs/*.html 이 있는지는 ensure-site-integrity 가 확인한다')
+
+
+# ---------------------------------------------------------------------------
+# 홈(#portfolio) 안 '공간별 대표 참고 시안' 링크 — designs/ 8쪽이 고아 페이지가 되지 않게 한다.
+#
+# 왜: 홈 카탈로그 300장은 JS 가 그려서 크롤러 눈에는 링크가 없고, designs/*.html 은
+#     어느 정적 페이지에서도 링크되지 않아 sitemap 으로만 발견됐다(2026-12 SEO 진단:
+#     '고아 페이지는 크롤 우선순위가 떨어지고 AI 인용에도 불구하다').
+#     대표 8쪽으로 가는 정적 링크를 홈에 둔다. 정본은 위에서 고른 대표(best)뿐이다.
+# ---------------------------------------------------------------------------
+SPACE_ORDER = ['거실', '침실', '주방', '욕실', '현관', '서재', '아이방', '드레스룸']
+HUB_START = '<!-- design-hub:start'
+HUB_END = '<!-- design-hub:end'
+
+
+def write_index_hub():
+    path = os.path.join(ROOT, 'index.html')
+    with open(path, encoding='utf-8') as f:
+        src = f.read()
+    start = src.find(HUB_START)
+    end = src.find(HUB_END, start + 1) if start >= 0 else -1
+    if start < 0 or end < 0:
+        print('건너뜀: index.html 에서 design-hub 표지를 찾지 못했습니다')
+        return False
+    rows = sorted(best.items(), key=lambda kv: SPACE_ORDER.index(kv[0]) if kv[0] in SPACE_ORDER else 99)
+    links = ' · '.join(
+        f'<a href="designs/{E(x["id"])}.html">{E(sp)} · {E(x["title"])}</a>' for sp, (_k, x) in rows)
+    block = (HUB_START + ' (scripts/prerender-designs.py 가 만든다 — 손으로 고치지 않는다) -->\n'
+             f'        <p class="design-hub-links"><b>공간별 대표 참고 시안</b> · {links}</p>\n'
+             '        ' + HUB_END)
+    new = src[:start] + block + src[end + len(HUB_END):]
+    if new == src:
+        return False
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(new)
+    print('생성: index.html design-hub 링크', len(rows), '건')
+    return True
+
+
+write_index_hub()
