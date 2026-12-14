@@ -697,5 +697,40 @@ class RssDateTests(unittest.TestCase):
         self.assertEqual(PRERENDER.latest_article_date(articles), '2026-10-11')
 
 
+class ArticleModifiedDateTests(unittest.TestCase):
+    """2026-12-14: 사례 글 JSON-LD 의 dateModified — 수정일이 없으면 발행일로 채운다.
+
+    dateModified 가 빠진 글은 검색엔진·AI 가 '이 기록이 언제 것인가'를 구조화 데이터로 읽지 못한다.
+    생성기가 두 날짜를 한 곳에서 쓰는지, 저장소의 공개 글이 이미 그렇게 생성돼 있는지를 함께 본다.
+    """
+
+    LD = __import__('re').compile(r'<script type="application/ld\+json">(.*?)</script>', __import__('re').S)
+
+    def test_current_published_posts_have_date_modified_matching_updated_or_date(self):
+        import json as jsonlib
+        site = jsonlib.loads((ROOT / 'data' / 'site.json').read_text(encoding='utf-8'))
+        published = [a for a in site['insights'] if a.get('published', True) is not False]
+        self.assertTrue(published, '공개 글이 하나도 없다')
+        checked = 0
+        for a in published:
+            path = ROOT / 'posts' / f"{a['slug']}.html"
+            if not path.exists():
+                continue
+            script = next((m.group(1) for m in self.LD.finditer(path.read_text(encoding='utf-8'))
+                           if '"BlogPosting"' in m.group(1)), None)
+            self.assertIsNotNone(script, f"posts/{a['slug']}.html 에 BlogPosting 구조화 데이터가 없다")
+            node = jsonlib.loads(script)
+            expected = a.get('updated') or a.get('date')
+            self.assertEqual(node.get('dateModified'), expected,
+                             f"posts/{a['slug']}.html 의 dateModified 가 {expected} 가 아니다 — python3 scripts/prerender-posts.py")
+            checked += 1
+        self.assertGreater(checked, 0)
+
+    def test_date_modified_falls_back_to_published_day(self):
+        self.assertEqual(PRERENDER.article_modified_date({'date': '2026-12-01'}), '2026-12-01')
+        self.assertEqual(PRERENDER.article_modified_date({'date': '2026-12-01', 'updated': '2026-12-09'}), '2026-12-09')
+        self.assertIsNone(PRERENDER.article_modified_date({'date': ''}))
+
+
 if __name__ == '__main__':
     unittest.main()

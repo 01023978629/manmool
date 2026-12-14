@@ -109,6 +109,26 @@ check(bizMentions >= 3, `본문 사업자번호 표기가 ${bizMentions}곳뿐�
       `index.html geo 가 GeoCoordinates 소수 5자리 이상이 아니다(${lat}, ${lon})`, `업체 geo ${lat}, ${lon}`);
     check(Math.abs(Number(lat) - 36.3) < 0.3 && Math.abs(Number(lon) - 127.44) < 0.3,
       `index.html geo 좌표(${lat}, ${lon})가 대전 범위 밖이다 — 네이버 플레이스 실제 좌표로 다시 확인하라`, '업체 geo 대전 범위');
+    // 2026-12-14 로컬 스키마: 업체 노드가 어떤 시공을 어느 동네에서 하는지(Service × areaServed)를 들고 있는지.
+    // 구 단위 Service 가 없으면 검색엔진·AI 는 '대전 어딘가에서 인테리어'로만 읽는다.
+    const catalog = bizNode.hasOfferCatalog || {};
+    const offers = Array.isArray(catalog.itemListElement) ? catalog.itemListElement : [];
+    const services = offers.map((o) => (o && o.itemOffered) || null).filter(Boolean);
+    check(catalog['@type'] === 'OfferCatalog' && services.length >= 4,
+      `index.html 업체 노드 hasOfferCatalog 가 없거나 Service 가 ${services.length}종뿐이다(욕실 방수·배관 교체·누수 탐지·인테리어/미장 4종 이상)`, `업체 hasOfferCatalog Service ${services.length}종`);
+    for (const svc of services) {
+      const label = svc.name || svc.serviceType || '(이름 없음)';
+      check(svc['@type'] === 'Service' && !!svc.name && !!svc.serviceType,
+        `index.html Service "${label}" 에 @type·name·serviceType 이 다 있지 않다`, `Service ${label} 기본 필드`);
+      check(((svc.provider || {})['@id']) === bizNode['@id'],
+        `index.html Service "${label}" 의 provider @id 가 업체 @id 와 다르다 — 업체와 이어지지 않는다`, `Service ${label} provider`);
+      const areas = (Array.isArray(svc.areaServed) ? svc.areaServed : []).map((x) => (typeof x === 'string' ? x : x && x.name));
+      const missing = ['대전 동구', '대전 중구', '대전 서구', '대전 유성구', '대전 대덕구'].filter((gu) => !areas.includes(gu));
+      check(missing.length === 0,
+        `index.html Service "${label}" 의 areaServed 에 ${missing.join('·')} 가 없다`, `Service ${label} areaServed`);
+      check(areas.some((x) => String(x).includes('세종')) && areas.some((x) => String(x).includes('충남') || String(x).includes('충청남도')),
+        `index.html Service "${label}" 의 areaServed 에 세종·충남이 없다`, `Service ${label} areaServed 세종·충남`);
+    }
   }
 }
 

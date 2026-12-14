@@ -63,3 +63,34 @@
   .interior-page.service-page .consultation-proof-list { grid-template-columns: 1fr; gap: 22px; }
   .interior-page.service-page .consultation-proof-list li + li { padding-left: 0; border-left: 0; }
 }
+
+/* 디자인 참고 시안 허브 링크(2026-12-14) — PR #279 가 만든 .design-hub-links 가 스타일 없이
+   일반 문단 글자로 보여 링크인지 알 수 없었다. 밑줄·hover 로 링크임을 드러내고 줄 간격을 넓혔다.
+   색은 이 화면의 다른 링크(.service-case-link)와 같은 #815632 — 흰 배경 대비 6.3:1. */
+.interior-page.service-page .design-hub-links {
+  margin: 18px 0 22px;
+  color: #59635e;
+  font-size: 14px;
+  line-height: 2;
+  word-break: keep-all;
+}
+.interior-page.service-page .design-hub-links b { color: #2b352f; }
+.interior-page.service-page .design-hub-links a {
+  display: inline;
+  color: #815632;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  border-radius: 3px;
+}
+.interior-page.service-page .design-hub-links a:hover,
+.interior-page.service-page .design-hub-links a:focus-visible {
+  color: #5f3d20;
+  text-decoration-thickness: 2px;
+  background: #f3e7d7;
+}
+.interior-page.service-page .design-hub-links a:focus-visible { outline: 2px solid #815632; outline-offset: 2px; }
+@media (max-width: 760px) {
+  .interior-page.service-page .design-hub-links { font-size: 14.5px; line-height: 2.15; }
+}
