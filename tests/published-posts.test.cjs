@@ -16,6 +16,8 @@ const fs = require('node:fs'), path = require('node:path');
 const C = require('../scripts/lib/case-checks.cjs');
 const P = require('../scripts/lib/published-posts.cjs');
 const { GROUPS } = require('../scripts/lib/hidden-terms.cjs');
+// 화면 제목(15자 이내)＝표시, 검색 제목(지역·세부 공정)＝<title> — 2026-12-14. 생성기(scripts/prerender-posts.py)와 같은 규칙.
+const T = require('../scripts/lib/post-titles.cjs');
 
 const root = path.resolve(__dirname, '..');
 const BASE = 'https://01023978629.github.io/manmool';
@@ -287,7 +289,8 @@ test('글 쪽: 모든 공개 글 — 제목·canonical·검색 허용·사진·�
   }
   for (const a of published) {
     const html = read(`posts/${a.slug}.html`);
-    assert.ok(html.includes(`<h1 class="post-title">${esc(a.title)}</h1>`), a.slug);
+    assert.ok(html.includes(`<h1 class="post-title">${esc(T.displayTitle(a))}</h1>`), `${a.slug} 화면 제목`);
+    assert.ok(html.includes(`<title>${esc(T.seoTitle(a))} · 만물인테리어</title>`), `${a.slug} 검색 제목`);
     assert.ok(html.includes(`<link rel="canonical" href="${BASE}/posts/${a.slug}.html" />`), a.slug);
     assert.doesNotMatch(html, /name="robots"[^>]*noindex/, a.slug);
     for (const b of a.body.filter((x) => x.img)) assert.ok(html.includes(`src="../${esc(b.img)}"`), `${a.slug} ${b.img}`);
@@ -337,7 +340,7 @@ test('누수 쪽 카드: 공개 누수 글마다 한 장(옛 예외만 빼고), 
     const a = bySlug.get(cardSlug(card));
     if (cardsData.cards[a.slug] && cardsData.cards[a.slug].html) continue;
     assert.ok(card.includes(`src="${esc(a.image)}"`) && card.includes(`alt="${esc(a.imageAlt)}"`), a.slug);
-    assert.ok(card.includes(`<h3>${esc(a.title)}</h3>`) && card.includes(`<p>${esc(a.excerpt)}</p>`), a.slug);
+    assert.ok(card.includes(`<h3>${esc(T.displayTitle(a))}</h3>`) && card.includes(`<p>${esc(a.excerpt)}</p>`), a.slug);
     assert.equal((card.match(new RegExp(`href="posts/${a.slug}\\.html"`, 'g')) || []).length, 2, a.slug);
     if (!C.isCase(a)) assert.doesNotMatch(card, /현장 기록 보기/, `${a.slug} 안내 글 카드는 현장 기록이라 부르지 않는다`);
   }
@@ -380,7 +383,7 @@ function homeProblems(html, insights) {
     places.add(homePlace(a));
     const title = String(a.title || '').trim();
     const bar = title.indexOf('｜');
-    const head = (bar < 0 ? title : title.slice(0, bar)).trim() || title;
+    const head = T.displayTitle(a);
     const desc = (bar < 0 ? '' : title.slice(bar + 1)).trim() || String(a.excerpt || '').trim();
     const want = [`<img src="${esc(a.image)}" `, ` alt="${esc(a.imageAlt || a.title)}" />`, `<em>실제 현장 · ${esc(a.date)}</em>`, `<strong>${esc(head)}</strong><small>${esc(desc)}</small><b>현장 기록 보기 →</b>`];
     for (const piece of want) if (!card.html.includes(piece)) out.push(`${a.slug}: 카드에 ${piece} 가 없다`);

@@ -34,7 +34,8 @@ check(/id="reviews" hidden/.test(index) && /reviews\.length === 0[\s\S]{0,100}se
   '실제 후기가 없을 때 빈 리뷰 섹션을 숨기는 장치가 없다');
 check(!/href="admin\.html"/.test(indexBody) && !/현장관리\(데모\)|웹 리드 관리|연동 가이드/.test(indexBody),
   '공개 인테리어 대문에 운영자·데모 메뉴가 노출된다');
-check(site.company.tagline.includes('견적부터 보증까지') && site.services[0]?.title.includes('전체 리모델링'),
+// 2026-12-14 첫 화면 제목을 15자 이내로 줄이며 tagline 도 '견적부터 보증, 기록으로' 로 바꿨다 — 앞구절만 본다.
+check(site.company.tagline.includes('견적부터 보증') && site.services[0]?.title.includes('전체 리모델링'),
   'data/site.json 의 첫 화면·서비스 정본이 아직 누수 중심이다');
 check(/data-surface="leak-only"/.test(index) && /section\.dataset\.surface === 'leak-only'/.test(main),
   '누수 요금표가 인테리어 대문에서 다시 열릴 수 있다');

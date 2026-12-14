@@ -6,7 +6,7 @@
     "공개를 내린 글: 줄을 지우지 말고 \"retired\": \"날짜 이유\" 를 단다(옛 주소는 scripts/post-redirects.json).",
     "orderBaseline: 앞 줄 수만큼은 2026-11-29 site.json 순서 그대로, 그 뒤 줄은 날짜 자리에 끼운다. siteRestHash: site.json 의 insights 밖(회사·FAQ·후기·시안…)."
   ],
-  "siteRestHash": "a8f3d8741cb11967075bbd545c60922adc9abb786b902bbc206325f5ce7e9fda",
+  "siteRestHash": "23f2d2e8f7b5aab8f32fb4f3bea9365726b5c9452b7bdd49df4021f595fd9734",
   "orderBaseline": 98,
   "posts": [
     {"slug": "nangwol-namdaejeon-epyeonhan-33py-remodel-20261127", "date": "2026-11-27", "entryHash": "bd453fb6b073ac1e1327c5c7f1b258acf5fd02e3b49239f70703a5f7d784d728", "photosHash": "bdef7f5f0f74519d3dea3be36a4ac1b0f8ba2024ee350e5282a87f47932f8c5b", "edited": "2026-12-13 대표 요청(만물웹 사례 손보기): 제목·소개글·첫 문단·사진 설명만 다듬음 — 사진·장소·날짜·사실은 그대로"},

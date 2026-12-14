@@ -14,6 +14,43 @@
     return '#' + ((c(((n >> 16) & 255) + amt) << 16) | (c(((n >> 8) & 255) + amt) << 8) | c((n & 255) + amt)).toString(16).padStart(6, '0');
   }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // 2026-12-14: 정적 글(posts/)은 화면 제목 15자 이내·검색 제목(지역·세부 공정) 으로 나뉜다.
+  // 옛 글 보기(blog.html?post=)도 같은 제목을 쓰도록 생성기가 blog.html 에 구워 둔 표를 읽는다.
+  const titleMap = (() => {
+    try {
+      const el = document.getElementById('caseTitleMap');
+      return el ? JSON.parse(el.textContent) : {};
+    } catch (e) { return {}; }
+  })();
+  const flatTitle = (value) => String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  const clipTitle = (value, limit) => {
+    const text = flatTitle(value);
+    if (text.length <= limit) return text;
+    let cut = text.slice(0, limit);
+    if (cut.includes(' ')) cut = cut.slice(0, cut.lastIndexOf(' '));
+    return cut.trim() || text.slice(0, limit).trim();
+  };
+  const titleHead = (value) => flatTitle(value).split('｜')[0].trim();
+  const REGION_HEAD_RE = /^(?:대전광역시|대전|세종특별자치시|세종|충청남도|충남|충청북도|충북)\s+/;
+  const DISTRICT_HEAD_RE = /^[가-힣]+(?:구|군)\s+/;
+  const DONG_HEAD_RE = /^[가-힣0-9]+(?:동|읍|면)\s+/;
+  const displayTitle = (a) => {
+    const given = flatTitle((a && a.shortTitle) || (titleMap[a && a.slug] || {}).short || '');
+    if (given) return clipTitle(given, 15);
+    // 안내 글(견적·계약·보증·공정 설명)은 15자 규칙 대상이 아니다 — 제목 문장을 그대로 둔다.
+    if (!(a && a.caseSummary)) return flatTitle(a && a.title);
+    let head = titleHead(a && a.title) || flatTitle(a && a.title);
+    for (const pattern of [REGION_HEAD_RE, DISTRICT_HEAD_RE, DONG_HEAD_RE]) {
+      const stripped = head.replace(pattern, '');
+      if (stripped && stripped.length < head.length) head = stripped.trim();
+    }
+    return clipTitle(head, 15);
+  };
+  const seoTitle = (a) => {
+    const full = flatTitle(a && a.title);
+    if (full.length <= 41) return full;
+    return clipTitle((a && a.seoTitle) || (titleMap[a && a.slug] || {}).seo || titleHead(full) || full, 41);
+  };
   const cover = (a) => `linear-gradient(150deg, ${a.cover || '#d8c3a5'}, ${shade(a.cover || '#d8c3a5', -16)})`;
   // 사례 사진은 resized/ 축소본(480w/960w)을 srcset 으로 — 원본(최대 1800px)을
   // 목록 카드에 그대로 내보내면 휴대폰에서 카드 한 칸에 400KB 넘게 받는다.
@@ -147,7 +184,7 @@
           <a class="insight-card" href="posts/${encodeURIComponent(a.slug)}.html" data-group="${caseGroup(a)}" data-date="${esc(a.date)}" data-search="${esc(searchText(a))}">
             <span class="ic-cover" style="background:${cover(a)}">${image(a, 'ic-image', a === priorityArticle)}<span class="ic-cat">${esc(a.category)}</span></span>
             <span class="ic-body">
-              <b>${esc(a.title)}</b>
+              <b>${esc(displayTitle(a))}</b>
               <span class="ic-excerpt">${esc(a.excerpt)}</span>
               <span class="ic-meta"><span>${esc(a.date)} · ${esc(a.readMin)}분 읽기</span><span class="ic-readmore" aria-hidden="true">기록 읽기 ↗</span></span>
             </span>
@@ -164,13 +201,13 @@
     set('meta[name="description"]', 'content', a.excerpt || '');
     set('link[rel="canonical"]', 'href', url);
     set('meta[property="og:url"]', 'content', url);
-    set('meta[property="og:title"]', 'content', a.title + ' · 만물인테리어');
+    set('meta[property="og:title"]', 'content', seoTitle(a) + ' · 만물인테리어');
     set('meta[property="og:description"]', 'content', a.excerpt || '');
     set('meta[property="og:image"]', 'content', absoluteImage(a));
   }
 
   function renderArticle(a, list) {
-    document.title = `${a.title} · 만물인테리어`;
+    document.title = `${seoTitle(a)} · 만물인테리어`;
     applyPostSeo(a);
     const related = selectRelated(a, list);
     const leakArticle = articleService(a) === 'leak';
@@ -197,7 +234,7 @@
       <article class="post">
         <a class="post-back" href="blog.html">← 인사이트 목록</a>
         <span class="post-cat">${esc(a.category)}</span>
-        <h1 class="post-title">${esc(a.title)}</h1>
+        <h1 class="post-title">${esc(displayTitle(a))}</h1>
         <p class="post-meta">${esc(a.date)} · ${esc(a.readMin)}분 읽기${a.updated && a.updated !== a.date ? ` · 수정 ${esc(a.updated)}` : ''}</p>
         <div class="post-cover" style="background:${cover(a)}">${image(a, 'post-cover-image', true)}</div>
         ${caseSummaryMarkup(a)}
@@ -215,7 +252,7 @@
           ${related.map((x) => `
             <a class="insight-card" href="posts/${encodeURIComponent(x.slug)}.html">
               <span class="ic-cover" style="background:${cover(x)}">${image(x, 'ic-image')}<span class="ic-cat">${esc(x.category)}</span></span>
-              <span class="ic-body"><b>${esc(x.title)}</b><span class="ic-meta">${esc(x.date)} · ${esc(x.readMin)}분 읽기</span></span>
+              <span class="ic-body"><b>${esc(displayTitle(x))}</b><span class="ic-meta">${esc(x.date)} · ${esc(x.readMin)}분 읽기</span></span>
             </a>`).join('')}
         </div>
       </div>` : ''}`;
@@ -225,7 +262,7 @@
       const ld = {
         '@context': 'https://schema.org',
         '@type': 'BlogPosting',
-        headline: a.title,
+        headline: seoTitle(a),
         description: a.excerpt,
         articleSection: a.category,
         datePublished: a.date,

@@ -5,6 +5,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), crypto = require('node:crypto');
 const { chromium } = require('playwright');
+const T = require('../scripts/lib/post-titles.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const site = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/site.json'), 'utf8'));
 const slugs = ['chungmu-heating-rust-water-flushing-20260930', 'chungmu-heating-manifold-installation-20260930',
@@ -72,7 +73,7 @@ async function contextFor(t, options = {}) {
 }
 async function verifyArticle(page, a) {
   await page.locator('.post-title').waitFor();
-  assert.equal(await page.locator('.post-title').innerText(), a.title);
+  assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(a), a.slug);
   assert.equal(await page.locator('.post-excerpt').innerText(), a.excerpt);
   assert.equal(await page.locator('meta[name="description"]').getAttribute('content'), a.excerpt);
   assert.match(await page.locator('link[rel="canonical"]').getAttribute('href'), new RegExp('/posts/' + a.slug + '\\.html$'));

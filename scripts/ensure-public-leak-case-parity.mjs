@@ -3,6 +3,7 @@
  * data/site.json.  This intentionally reads leak.html (the visitor-facing
  * artifact), not a generator source, so a skipped render is caught too.
  */
+import T from './lib/post-titles.cjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -119,15 +120,20 @@ for (const [index, card] of cards.entries()) {
     `${slug}: 연결된 posts/${slug}.html 파일이 없다`,
     `${slug}: 공개 글 파일 존재`);
 
+  // 2026-12-14: 카드 제목은 화면 제목(15자 이내, scripts/post-short-titles.json)이다 — 정본 title 은 검색 제목으로 남는다.
   const h3 = card.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1] || '';
   const shownTitle = normalizeText(h3);
+  const displayTitle = normalizeText(T.displayTitle(item));
   const canonicalTitle = normalizeText(item.title || '');
   const allowedTitle = canonicalTitle.startsWith('대전 ')
     ? canonicalTitle.slice('대전 '.length)
     : canonicalTitle;
-  check(shownTitle === canonicalTitle || shownTitle === allowedTitle,
-    `${slug}: 카드 h3(${shownTitle || '없음'})가 정본 title(${canonicalTitle || '없음'})과 다르다`,
-    `${slug}: 카드 h3가 정본 title과 일치`);
+  check(shownTitle === displayTitle,
+    `${slug}: 카드 h3(${shownTitle || '없음'})가 화면 제목(${displayTitle || '없음'})과 다르다`,
+    `${slug}: 카드 h3가 화면 제목과 일치`);
+  check(displayTitle.length <= T.DISPLAY_TITLE_MAX && displayTitle !== canonicalTitle || shownTitle === allowedTitle,
+    `${slug}: 화면 제목이 15자 이내가 아니다(${displayTitle.length}자)`,
+    `${slug}: 화면 제목 15자 이내`);
 
   const images = [...card.matchAll(/<img\b[^>]*>/gi)].map((match) => match[0]);
   check(images.length > 0,

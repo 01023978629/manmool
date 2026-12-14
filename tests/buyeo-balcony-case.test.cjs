@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
+const T = require('../scripts/lib/post-titles.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const SLUG = 'buyeo-buyeong-balcony-waterproofing';
@@ -148,7 +149,8 @@ function validateCase(snapshot) {
   const post = snapshot.post || '';
   check(!wrongPlace(post), 'post:location');
   check(post.includes(`<link rel="canonical" href="${URL}"`), 'post:canonical');
-  check(post.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)?.[1] === esc(item.title), 'post:title');
+  // 2026-12-14: 글 쪽 <h1> 은 화면 제목(15자 이내)이다 — 검색 제목은 <title> 에 남는다.
+  check(post.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)?.[1] === esc(T.displayTitle(item)), 'post:title');
   const coverTag = post.match(/<img\b[^>]*class="post-cover-image"[^>]*>/)?.[0] || '';
   check(attribute(coverTag, 'src') === `../${COVER}` && attribute(coverTag, 'alt') === esc(item.imageAlt), 'post:cover');
   // post-place includes a nested div. Balance tags rather than stopping there.
@@ -182,7 +184,7 @@ function validateCase(snapshot) {
   check(blogCards.length === 1, 'blog:card');
   if (blogCards.length === 1) {
     check(!wrongPlace(blogCards[0]), 'blog:location');
-    check(blogCards[0].includes('data-group="leak"') && blogCards[0].includes(esc(item.title)) && blogCards[0].includes(COVER), 'blog:projection');
+    check(blogCards[0].includes('data-group="leak"') && blogCards[0].includes(esc(T.displayTitle(item))) && blogCards[0].includes(COVER), 'blog:projection');
   }
   const feedItems = [...(snapshot.rss || '').matchAll(/<item>[\s\S]*?<\/item>/g)].map(match => match[0]).filter(entry => entry.includes(`<link>${URL}</link>`));
   check(feedItems.length === 1 && feedItems[0].includes(`<title>${esc(item.title)}</title>`), 'rss:entry');
@@ -198,7 +200,7 @@ function validateCase(snapshot) {
   if (leakCards.length === 1) {
     const card = leakCards[0];
     check(!wrongPlace(card), 'leak:location');
-    check(card.includes(`<h3>${esc(item.title)}</h3>`), 'leak:title');
+    check(card.includes(`<h3>${esc(T.displayTitle(item))}</h3>`), 'leak:title');
     const images = [...card.matchAll(/<img\b[^>]*>/g)].map(match => match[0]);
     check(images.length > 0, 'leak:images');
     for (const tag of images) {
@@ -233,12 +235,12 @@ function syntheticSnapshot() {
   const body = item.body.map(section => `<h2>${esc(section.h)}</h2>${renderParagraphs(section.p)}<figure class="post-figure">${imgTag('../' + section.img, section.imgAlt)}<figcaption>${esc(section.imgCaption)}</figcaption></figure>`).join('');
   return {
     insights: [item], images: Object.fromEntries(PHOTOS.map((photo, i) => [photo, Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 7, 8, 7, 8, 5, 70, 0xff, 0xd9, i])])),
-    post: `<link rel="canonical" href="${URL}"><h1>${esc(item.title)}</h1>${imgTag('../' + COVER, item.imageAlt, true)}<div class="post-body">${body}</div>`,
-    blog: `<a class="insight-card" href="posts/${SLUG}.html" data-group="leak">${esc(item.title)}${imgTag(COVER, item.imageAlt)}</a>`,
+    post: `<link rel="canonical" href="${URL}"><h1>${esc(T.displayTitle(item))}</h1>${imgTag('../' + COVER, item.imageAlt, true)}<div class="post-body">${body}</div>`,
+    blog: `<a class="insight-card" href="posts/${SLUG}.html" data-group="leak">${esc(T.displayTitle(item))}${imgTag(COVER, item.imageAlt)}</a>`,
     rss: `<item><title>${esc(item.title)}</title><link>${URL}</link></item>`,
     index: { cases: [{ slug: SLUG, title: item.title, service: 'leak', published: true }] },
     sitemap: `<url><loc>${URL}</loc><lastmod>${UPDATED}</lastmod></url>`,
-    leak: `<section id="cases"><article class="case-card registered-case"><a href="posts/${SLUG}.html">${imgTag(COVER, item.imageAlt)}</a><h3>${esc(item.title)}</h3></article></section>`,
+    leak: `<section id="cases"><article class="case-card registered-case"><a href="posts/${SLUG}.html">${imgTag(COVER, item.imageAlt)}</a><h3>${esc(T.displayTitle(item))}</h3></article></section>`,
   };
 }
 
