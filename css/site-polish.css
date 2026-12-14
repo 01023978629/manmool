@@ -13,7 +13,7 @@ body:is(.interior-page, .stories-page, .story-page, .leak-page) .site-header .na
   overflow: hidden;
 }
 .interior-page.service-page .hero-inner { grid-template-columns: .98fr 1.02fr; gap: 56px; }
-.interior-page.service-page .hero-title { font-size: clamp(36px, 4vw, 54px); line-height: 1.32; margin-top: 12px; letter-spacing: -.05em; }
+.interior-page.service-page .hero-title { font-size: clamp(36px, 3.25vw, 44px); line-height: 1.36; margin-top: 14px; letter-spacing: -.045em; }
 .interior-page.service-page .hero .badge { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 12px; }
 .interior-page.service-page .hero .badge::before { content: ''; width: 28px; height: 1px; background: currentColor; }
 .interior-page.service-page .hero-desc { max-width: 40ch; line-height: 1.85; word-break: keep-all; overflow-wrap: break-word; }
@@ -121,7 +121,7 @@ body:is(.interior-page, .stories-page, .story-page, .leak-page) .site-header .na
 @media (max-width: 960px) {
   body:is(.interior-page, .stories-page, .story-page, .leak-page) .site-header .nav-toggle { display: flex; }
   .interior-page.service-page .hero-inner { gap: 30px; }
-  .interior-page.service-page .hero-title { font-size: 38px; }
+  .interior-page.service-page .hero-title { font-size: 34px; }
   .interior-page.service-page .interior-hero-visual img { height: 420px; }
   .interior-page.service-page .consultation-proof-list li { padding: 18px; }
   .interior-page.service-page .consultation-proof-list li + li { padding-left: 18px; }
@@ -132,7 +132,7 @@ body:is(.interior-page, .stories-page, .story-page, .leak-page) .site-header .na
 @media (max-width: 760px) {
   .interior-page.service-page .hero { padding-block: 34px; }
   .interior-page.service-page .hero-inner { grid-template-columns: 1fr; gap: 28px; }
-  .interior-page.service-page .hero-title { font-size: clamp(29px, 8vw, 42px); }
+  .interior-page.service-page .hero-title { font-size: clamp(28px, 7.2vw, 32px); }
   .interior-page.service-page .interior-hero-visual { border-top-left-radius: 70px; }
   .interior-page.service-page .interior-hero-visual img { height: 280px; border-top-left-radius: 60px; }
   .interior-page.service-page .consultation-proof-list li + li { padding-left: 18px; }
