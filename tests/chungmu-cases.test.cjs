@@ -4,6 +4,7 @@ const assert=require('node:assert/strict'), fs=require('node:fs'), path=require(
 const root=path.resolve(__dirname,'..');
 const slugs=['chungmu-heating-rust-water-flushing-20260930','chungmu-heating-manifold-installation-20260930'];
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const T=require('../scripts/lib/post-titles.cjs');
 test('동일 현장의 두 공정: 사진 3장/4장 분리·분류·발견 경로·개인정보',()=>{
   const all=JSON.parse(read('data/site.json')).insights;
   const photos=[];
@@ -24,7 +25,7 @@ test('동일 현장의 두 공정: 사진 3장/4장 분리·분류·발견 경�
       }
     });
     for(const file of ['blog.html','leak.html','sitemap.xml','rss.xml','data/leak-case-index.json'])assert.ok(read(file).includes(slug),file);
-    const html=read(`posts/${slug}.html`);assert.ok(html.includes(a.title));a.body.forEach(b=>assert.ok(html.includes('../'+b.img)));
+    const html=read(`posts/${slug}.html`);assert.ok(html.includes(T.displayTitle(a))&&html.includes(T.seoTitle(a)));a.body.forEach(b=>assert.ok(html.includes('../'+b.img)));
     assert.match(read('blog.html'),new RegExp('href="posts/'+slug+'\\.html"[^>]*data-group="leak"'));
   });
   assert.equal(new Set(photos).size,7);

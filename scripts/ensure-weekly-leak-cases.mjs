@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import T from './lib/post-titles.cjs';
 
 export const WEEKLY_CASES = [
   { slug: 'apartment-basement-cast-iron-pipe-repair', images: [
@@ -372,7 +373,9 @@ function relatedServiceViolations({ item, post, insights }) {
 
 function artifactParityViolations({ item, expected, post, blog, rss }) {
   const violations = [];
-  const title = escapeMarkup(item.title);
+  // 2026-12-14: 화면 제목(15자 이내)과 검색 제목(<title>·OG·구조화 데이터)을 나눠 본다.
+  const title = escapeMarkup(T.displayTitle(item));
+  const searchTitle = escapeMarkup(T.seoTitle(item));
   const excerpt = escapeMarkup(item.excerpt);
   const coverAlt = escapeMarkup(item.imageAlt);
   const imageUrl = `https://01023978629.github.io/manmool/${item.image}`;
@@ -381,16 +384,16 @@ function artifactParityViolations({ item, expected, post, blog, rss }) {
 
   if (!post.includes(postTitle)) violations.push('정적 글 제목 불일치');
   if (!post.includes(postExcerpt)) violations.push('정적 글 요약 불일치');
-  if (!post.includes(`<title>${title} · 만물인테리어</title>`)) violations.push('SEO title 불일치');
+  if (!post.includes(`<title>${searchTitle} · 만물인테리어</title>`)) violations.push('SEO title 불일치');
   if (!post.includes(`<meta name="description" content="${excerpt}" />`)) violations.push('SEO description 불일치');
-  if (!post.includes(`<meta property="og:title" content="${title} · 만물인테리어" />`)) violations.push('OG title 불일치');
+  if (!post.includes(`<meta property="og:title" content="${searchTitle} · 만물인테리어" />`)) violations.push('OG title 불일치');
   if (!post.includes(`<meta property="og:description" content="${excerpt}" />`)) violations.push('OG description 불일치');
   if (!post.includes(`<meta property="og:image" content="${imageUrl}" />`)) violations.push('OG image 불일치');
   if (!post.includes(`<meta name="twitter:card" content="summary_large_image" />`)) violations.push('Twitter card 불일치');
-  if (!post.includes(`<meta name="twitter:title" content="${title} · 만물인테리어" />`)) violations.push('Twitter title 불일치');
+  if (!post.includes(`<meta name="twitter:title" content="${searchTitle} · 만물인테리어" />`)) violations.push('Twitter title 불일치');
   if (!post.includes(`<meta name="twitter:description" content="${excerpt}" />`)) violations.push('Twitter description 불일치');
   if (!post.includes(`<meta name="twitter:image" content="${imageUrl}" />`)) violations.push('Twitter image 불일치');
-  if (!post.includes(`"headline": "${title}"`)) violations.push('JSON-LD headline 불일치');
+  if (!post.includes(`"headline": "${searchTitle}"`)) violations.push('JSON-LD headline 불일치');
   if (!post.includes(`"description": "${excerpt}"`)) violations.push('JSON-LD description 불일치');
   if (!post.includes(`"dateModified": "${item.updated || item.date}"`)) violations.push('JSON-LD dateModified 불일치');
 
@@ -454,7 +457,8 @@ function artifactParityViolations({ item, expected, post, blog, rss }) {
   const rssItemStart = rssLinkStart < 0 ? -1 : rss.lastIndexOf('<item>', rssLinkStart);
   const rssItemEnd = rssLinkStart < 0 ? -1 : rss.indexOf('</item>', rssLinkStart);
   const rssItem = rssItemStart < 0 || rssItemEnd < 0 ? '' : rss.slice(rssItemStart, rssItemEnd + 7);
-  if (!rssItem.includes(`<title>${title}</title>`)) violations.push('RSS 제목 불일치');
+  // RSS 는 크롤러·구독자가 보는 피드라 글 제목 전체를 그대로 둔다(화면 제목과 다르다).
+  if (!rssItem.includes(`<title>${escapeMarkup(item.title)}</title>`)) violations.push('RSS 제목 불일치');
   if (!rssItem.includes(`<description>${excerpt}</description>`)) violations.push('RSS 요약 불일치');
 
   return violations;
@@ -610,11 +614,11 @@ for (const expected of expectedContent) {
 
   if (expected.finalImage) {
     const finalSection = (item.body || []).at(-1) || {};
-    const titleMarkup = `<h1 class="post-title">${escapeMarkup(item.title)}</h1>`;
+    const titleMarkup = `<h1 class="post-title">${escapeMarkup(T.displayTitle(item))}</h1>`;
     const excerptMarkup = `<p class="post-excerpt">${escapeMarkup(item.excerpt)}</p>`;
     const headingMarkup = `<h2>${escapeMarkup(finalSection.h)}</h2>`;
     const paragraphMarkup = renderedParagraphs(finalSection.p);
-    const blogTitleMarkup = `<b>${escapeMarkup(item.title)}</b>`;
+    const blogTitleMarkup = `<b>${escapeMarkup(T.displayTitle(item))}</b>`;
     const blogExcerptMarkup = `<span class="ic-excerpt">${escapeMarkup(item.excerpt)}</span>`;
     const rssTitleMarkup = `<title>${escapeMarkup(item.title)}</title>`;
     const rssExcerptMarkup = `<description>${escapeMarkup(item.excerpt)}</description>`;

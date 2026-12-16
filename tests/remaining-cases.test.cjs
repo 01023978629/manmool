@@ -3,6 +3,7 @@ require('./helpers/e2e-offline.cjs');
 const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto');
 const {chromium}=require('playwright');
+const T=require('../scripts/lib/post-titles.cjs');
 const ROOT=path.resolve(__dirname,'..'), site=JSON.parse(fs.readFileSync(path.join(ROOT,'data/site.json'),'utf8'));
 // 기존 57건(2026-10-02 보완 범위)의 순서·186개 사진 지문을 같은 기준으로 보호한다.
 // 2026-11-29: 예전에는 '새 글 제외 목록'에 사례를 올릴 때마다 slug 를 더했다. 이제 옛 글 57건을 그대로 적은 포함 목록이라 새 글이 늘어도 고치지 않는다
@@ -111,7 +112,7 @@ async function waitStylesApplied(page){
   try{await page.evaluate(()=>document.fonts&&document.fonts.ready?document.fonts.ready.then(()=>true):true);}catch(_){}
 }
 async function check(page,a){
-  await page.locator('.post-title').waitFor();await waitStylesApplied(page);assert.equal(await page.locator('.post-title').innerText(),a.title);
+  await page.locator('.post-title').waitFor();await waitStylesApplied(page);assert.equal(await page.locator('.post-title').innerText(),T.displayTitle(a),a.slug);
   assert.equal(await page.locator('.post-summary').count(),1);
   assert.ok((await page.locator('.post-cta-prep').innerText()).includes(a.consultation.photos));
   assert.ok((await page.locator('.post-cta-scope').innerText()).includes(a.consultation.scope));

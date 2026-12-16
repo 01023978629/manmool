@@ -4,6 +4,28 @@
 > 2026-09-06 확인: 공개 배포는 `scripts/build-pages-artifact.mjs`가 만든 `_site` 허용목록을 사용한다.
 > 아래 2026-08-10 상태·커밋·검사 개수는 과거 기록이다. 작업 전 최신 `origin/main`과 배포 결과를 확인한다.
 
+## 2026-12-14 화면 제목 15자 이내 · 네이버 검색 제목 분리 (`pickle/naver-seo-short-titles-20261214`)
+
+대표 요청('화면 제목은 15자 이내, 네이버 검색용 제목·본문 첫 줄에는 대전·세부 공정 키워드 유지'). **병합하면 바로 공개된다.**
+
+- **한 글에 제목 두 벌.** 글의 `data/site.json title` 은 그대로 **검색 제목**이다(지역·세부 공정, `<title>`·OG·`BlogPosting.headline`·breadcrumb).
+  **화면 제목**(글 `<h1>`, 목록·관련 글 카드, 누수 쪽 카드 `<h3>`, 홈 '최근 현장 기록' 굵은 줄)은 15자 이내다.
+- **정본은 `scripts/post-short-titles.json`** — `{slug: '15자 이내 제목'}`. `data/site.json insights` 는 글 장부 해시가 걸려 있어 손대지 않는다(`post-extras`·`post-topics`·`post-areas` 와 같은 이유).
+  글에 `shortTitle`·`seoTitle` 을 넣으면 그 값이 표보다 먼저다(새 글).
+- 규칙은 한 벌이다 — `scripts/prerender-posts.py` 의 `display_title`·`seo_title` = `scripts/lib/post-titles.cjs` 의 `displayTitle`·`seoTitle`(검사·시험이 이 파일로 기대값을 만든다).
+  · 화면 제목 = 표 값 → (없으면) 글 제목 '｜' 앞에서 지역 앞머리(대전·○구·○동)를 떼고 15자 낱말 경계로 자르기. **안내 글(사례 요약 없음)은 15자 규칙 대상이 아니다**(제목이 물음·설명 문장).
+  · 검색 제목 = 글 제목 전체가 41자 이내면 그대로, 넘으면 '｜' 앞 → 41자 낱말 경계(`' · 만물인테리어'` 를 붙여 50자 이내).
+- **표에 없는 새 사례 글도 막히지 않는다** — 생성기가 글 제목에서 줄여 쓴다. 다듬으려면 표에 한 줄 넣고 `python3 scripts/prerender-posts.py`.
+  표에 넣으면 `posts/`·`blog.html`·`leak.html`·`area/`·`topic/`·`index.html`(홈 카드)이 함께 바뀐다 — **생성기를 돌린 뒤 바뀐 파일을 그대로 커밋한다.**
+- **첫 화면 큰 제목은 15자 규칙 대상이 아니다**(2026-12-17 대표 결정: '지역 말 넣은 3줄'). 홈 H1 은 #280 의 3줄(`대전 인테리어·누수·방수` / `견적부터 보증까지,` / `기록으로 확인하세요`) 그대로이고 정본은 `data/site.json company.tagline`. 처음 이 가지가 넣었던 한 줄 제목(`견적부터 보증, 기록으로`)·글자 크기 고정(`css/site-polish.css`)·`site-polish.css?v=20261214-short-titles` 표시는 되돌렸다(`20261125-reviews1` 그대로).
+- **네이버 검색 보완**: 진입 5쪽(`index`·`blog`·`leak`·`bathroom-check`·`office`) `<title>` 40자·`description` 80자·OG 6항목, 홈 푸터에 네이버 블로그(`blog.naver.com/1dncjf`)·네이버 플레이스(`2016875023`) 링크.
+- 옛 글 보기(`blog.html?post=`)도 같은 제목을 쓴다 — 생성기가 `blog.html` 안에 `<script type="application/json" id="caseTitleMap">` 로 제목 표를 구워 두고 `js/blog.js` 가 읽는다(`scripts/` 는 공개 산출물이 아니라서 표 파일 자체는 나가지 않는다). `blog.js?v=20261214-titles`.
+- 새 검사 `scripts/ensure-naver-seo.mjs`(진입 5쪽 제목·설명·OG, 홈 첫 화면 제목=tagline·푸터 링크, 사례 글 화면/검색 제목·OG·headline, 표 길이·중복·금지어·동호수). 워크플로는 고치지 않았다 — `for check in scripts/ensure-*.mjs` 가 같이 돈다.
+- 같이 고친 검사·시험(제목 비교 자리): `ensure-public-leak-case-parity`·`ensure-topic-pages`·`ensure-area-pages`·`ensure-weekly-leak-cases`·`ensure-leak-first-experience`(`blog.js` 캐시 표시), `tests/published-posts.test.cjs`·`case-pages`·`case-story`·`case-reader`·`remaining-cases`·`aluminum-screen-case`·`water-outlet-case`·`winter-freeze-guide-20261028`·`buyeo-balcony-case`·`test_prerender_posts.py`.
+- 장부: 이 변경은 `data/site.json` 을 건드리지 않는다(`company.tagline`·`siteRestHash` 는 #280 의 값 그대로, 글 줄·`entryHash`·`photosHash` 도 그대로).
+- **검색 제목이 겹치는 글**(2026-12-17): 글 제목의 '｜' 앞이 같은 두 글(월평타운 11/26 첫·두 번째 세대)은 검색 제목이 똑같아진다 — 표의 `"_seo"` 칸(`{slug: '검색 제목'}`, 41자 이내·지역 낱말 유지)에 글마다 다른 제목을 적는다. `ensure-naver-seo.mjs` 가 사례 글 검색 제목 중복을 막는다.
+- **순서**: 이 가지는 지역 SEO 4건 다시 맞춤(`claude/local-seo-realign-20261217`, #280 대신) 위에 얹었다 — 그쪽이 먼저 공개된 뒤에 병합한다. #275(모아 보기)는 `scripts/prerender-posts.py`·`tests/test_prerender_posts.py` 가 겹친다.
+
 ## 2026-12-11 주제별 현장 기록 쪽 — 우수관·방수·세종 (`claude/topic-pages-20261211`)
 
 대표 요청('공정별·세종 모아 보기 페이지'). 자세한 기준·검사·변이 표는 `docs/topic-pages-20261211.md`. **병합하면 바로 공개된다.** 이 가지는 아래 홈 '최근 현장 기록' 가지 위에 얹었다(같은 생성기·시험 자리).

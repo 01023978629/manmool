@@ -4,6 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const { chromium } = require('playwright');
+const T = require('../scripts/lib/post-titles.cjs');
 const root = path.resolve(__dirname, '..'), slug = 'water-outlet-wall-repair-20261006';
 const article = JSON.parse(fs.readFileSync(path.join(root, 'data/site.json'), 'utf8')).insights.find(a => a.slug === slug);
 let server, browser, origin;
@@ -36,7 +37,7 @@ for (const width of [320, 390, 1280]) {
     page.on('pageerror', e => errors.push(e.message));
     for (const route of ['posts/' + slug + '.html', 'blog.html?post=' + slug]) {
       await page.goto(origin + '/' + route);
-      assert.equal(await page.locator('.post-title').innerText(), article.title);
+      assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(article), article.slug);
       // The legacy dynamic view has no location aside; its summary and prose still identify the county.
       // The normal static route exposes the deliberate county-only map search.
       if (route.startsWith('posts/')) {
@@ -79,5 +80,5 @@ test('모바일 배관 필터에서 옥천 검색 → 신규 글', async t => {
   assert.equal(await link.count(), 1);
   await link.click();
   await page.locator('.post-title').waitFor();
-  assert.equal(await page.locator('.post-title').innerText(), article.title);
+  assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(article), article.slug);
 });
