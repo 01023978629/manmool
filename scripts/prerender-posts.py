@@ -249,6 +249,15 @@ def article_iso_date(article):
     return None
 
 
+def article_modified_date(article):
+    """글의 최신 시점(dateModified) — 수정일이 있으면 그 값, 없으면 발행일. 둘 다 없으면 None.
+
+    2026-12-14: dateModified 가 수정일 있는 글에만 붙어, 나머지 70편은 구조화 데이터에 최신 시점이 없었다.
+    검색엔진·AI 가 '언제 마지막으로 정리된 기록인지' 글 단위로 읽을 수 있게 발행일로도 채운다.
+    """
+    return article.get('updated') or article.get('date') or None
+
+
 def rss_date(value):
     """site.json 날짜를 RSS 2.0이 요구하는 RFC 2822 날짜로 바꾼다."""
     kst = timezone(timedelta(hours=9))
@@ -407,8 +416,9 @@ def article_html(a, insights, area_link=None, extras=None):
         'publisher': {'@type': 'Organization', 'name': '만물인테리어'},
         'mainEntityOfPage': url,
     }
-    if a.get('updated'):
-        ld_obj['dateModified'] = a['updated']
+    modified = article_modified_date(a)
+    if modified:
+        ld_obj['dateModified'] = modified
     if keywords:
         ld_obj['keywords'] = ', '.join(keywords)
     if place.get('name'):

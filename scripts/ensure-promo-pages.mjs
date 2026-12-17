@@ -36,6 +36,15 @@ check(!/href="admin\.html"/.test(indexBody) && !/현장관리\(데모\)|웹 리�
   '공개 인테리어 대문에 운영자·데모 메뉴가 노출된다');
 check(site.company.tagline.includes('견적부터 보증까지') && site.services[0]?.title.includes('전체 리모델링'),
   'data/site.json 의 첫 화면·서비스 정본이 아직 누수 중심이다');
+// 2026-12-14 로컬 SEO: 첫 화면 큰 제목(H1)에 지역·서비스 키워드가 없으면 '대전 누수·인테리어' 검색에서
+// 페이지 주제가 무엇인지 가장 강한 신호를 놓친다. 정본(site.json tagline)과 화면 양쪽을 본다.
+check(/^대전[^\n]*누수/.test(site.company.tagline) && site.company.tagline.split('\n')[0].includes('방수'),
+  'data/site.json 첫화면 제목(tagline) 첫 줄에 대전·누수·방수가 없다 — 홈 H1 지역·서비스 키워드');
+{
+  const h1 = (indexBody.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/) || [])[1] || '';
+  check(/대전[\s\S]*누수[\s\S]*방수/.test(h1) && h1.trim().length > 10,
+    'index.html H1 에 대전·누수·방수 키워드가 없다 — H1 은 검색에 가장 강한 지역·서비스 신호다(정본 data/site.json tagline 을 고치고 index.html 정적 글자도 같이 바꿔라)');
+}
 check(/data-surface="leak-only"/.test(index) && /section\.dataset\.surface === 'leak-only'/.test(main),
   '누수 요금표가 인테리어 대문에서 다시 열릴 수 있다');
 
