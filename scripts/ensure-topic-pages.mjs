@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PUBLIC_TREE_RULES } from './pages-artifact-policy.mjs';
 import hidden from './lib/hidden-terms.cjs';
+import T from './lib/post-titles.cjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = 'https://01023978629.github.io/manmool';
@@ -93,7 +94,7 @@ for (const page of expected) {
   check(JSON.stringify(linked) === JSON.stringify(page.items.map((a) => a.slug)),
     `${where}: 사례 카드가 제목${page.topic.in.includes('place') ? '·장소' : ''}에 '${page.topic.word}' 가 적힌 사례 ${n}건(최신순)과 다르다 — python3 scripts/prerender-posts.py`, `${where} 사례 ${n}건`);
   for (const a of page.items) {
-    check(html.includes(`<b>${escHtml(a.title)}</b>`), `${where}: "${a.slug}" 카드 제목이 글 제목과 다르다`, `${where} ${a.slug} 제목`);
+    check(html.includes(`<b>${escHtml(T.displayTitle(a))}</b>`), `${where}: "${a.slug}" 카드 제목이 화면 제목(15자 이내)과 다르다`, `${where} ${a.slug} 제목`);
     check(exists(`posts/${a.slug}.html`), `${where}: 카드가 가리키는 posts/${a.slug}.html 이 없다`, `${where} ${a.slug} 글 있음`);
   }
   check(html.includes(`<title>${escHtml(name)} ${n}건 · 만물인테리어</title>`) && (html.match(/<h1>/g) || []).length === 1 && html.includes(`<h1>${escHtml(name)}</h1>`),

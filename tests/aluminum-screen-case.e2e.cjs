@@ -3,6 +3,7 @@ require('./helpers/e2e-offline.cjs');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { findHidden, describeHidden } = require('../scripts/lib/hidden-terms.cjs');
+const T = require('../scripts/lib/post-titles.cjs');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
@@ -38,7 +39,7 @@ for (const width of [320, 390, 1280]) {
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${origin}/posts/${slug}.html`);
-    assert.equal(await page.locator('.post-title').innerText(), article.title);
+    assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(article), article.slug);
     assert.equal(await page.locator('.post-place b').innerText(), article.place.name);
     assert.equal(await page.locator('.pp-note').innerText(), article.place.note);
     const cover = page.locator('.post-cover-image');
@@ -87,5 +88,5 @@ test('목록의 인테리어 검색에서 확인된 아파트명으로 사례를
   assert.equal(await link.count(), 1);
   await link.click();
   await page.locator('.post-title').waitFor();
-  assert.equal(await page.locator('.post-title').innerText(), article.title);
+  assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(article), article.slug);
 });

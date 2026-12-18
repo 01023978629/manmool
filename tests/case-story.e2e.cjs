@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
+const T = require('../scripts/lib/post-titles.cjs');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const articles = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/site.json'), 'utf8')).insights;
@@ -76,7 +77,7 @@ test('26개 사례의 문단·사진·캡션이 정적 글과 동적 글에서 �
     for (const route of [`posts/${slug}.html`, `blog.html?post=${slug}`]) {
       await page.goto(origin + '/' + route, { waitUntil: 'domcontentloaded' });
       await page.locator('.post-title').waitFor();
-      assert.equal(await page.locator('.post-title').innerText(), article.title);
+      assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(article), article.slug);
       assert.deepEqual(await readBody(page), expectedBody(article), route);
       if (article.updated) assert.ok((await page.locator('.post-meta').innerText()).includes(article.updated));
       assert.equal(await page.locator('h1').count(), 1);

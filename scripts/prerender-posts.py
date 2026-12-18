@@ -39,6 +39,15 @@ EXTRAS_PATH = os.path.join(ROOT, 'scripts', 'post-extras.json')
 NAVER_BLOG_RE = re.compile(r'^https://blog\.naver\.com/1dncjf/\d{6,}$')
 MAX_KEYWORDS = 10
 
+# 화면에 보이는 사례 제목(2026-12-14) — 글의 title 은 네이버 검색용으로 두고(지역·세부 공정),
+# 화면(<h1>·목록 카드·관련 글·누수 쪽 카드·홈 카드)에는 15자 이내 제목을 쓴다.
+# 표는 scripts/post-short-titles.json {slug: '15자 이내 제목'} 이고, 글에 shortTitle·seoTitle 이 있으면 그 값이 먼저다.
+# 표에 없는 새 글은 생성기가 글 제목에서 줄여 쓴다(사례 올리기가 검사에서 막히지 않게 — scripts/ensure-naver-seo.mjs 가 한계를 지킨다).
+SHORT_TITLES_PATH = os.path.join(ROOT, 'scripts', 'post-short-titles.json')
+DISPLAY_TITLE_MAX = 15   # 화면 제목 한계(공백 포함)
+SEO_TITLE_MAX = 41       # '<seo 제목> · 만물인테리어' 가 50자 안에 들어오는 값
+TITLE_BREAK = '｜'       # 글 제목에서 앞(무엇을 했나)·뒤(어떻게)를 가르는 표식
+
 
 def esc(s):
     return html.escape(str(s or ''), quote=True)
@@ -54,6 +63,105 @@ def load_extras(path=EXTRAS_PATH):
 
 
 EXTRAS = load_extras()
+
+
+def load_short_titles(path=SHORT_TITLES_PATH):
+    """{slug: '화면 제목'} — '_' 로 시작하는 키는 설명이라 건너뛴다."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out = {}
+    for slug, value in data.items():
+        if str(slug).startswith('_') or not isinstance(value, str):
+            continue
+        value = re.sub(r'\s+', ' ', value).strip()
+        if value:
+            out[slug] = value
+    return out
+
+
+SHORT_TITLES = load_short_titles()
+
+
+def load_seo_titles(path=SHORT_TITLES_PATH):
+    """{slug: '검색 제목'} — 표의 '_seo' 칸. 글 제목의 '｜' 앞이 다른 글과 같아 검색 제목이 겹치는 글만 넣는다(2026-12-17)."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}
+    data = data.get('_seo') if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        return {}
+    out = {}
+    for slug, value in data.items():
+        if str(slug).startswith('_') or not isinstance(value, str):
+            continue
+        value = re.sub(r'\s+', ' ', value).strip()
+        if value:
+            out[slug] = value
+    return out
+
+
+SEO_TITLES = load_seo_titles()
+
+# 제목에서 지역 꼬리표를 떼고 줄일 때 쓰는 앞머리 — '대전 중구 오류동 …' → '오류동 …'
+REGION_HEAD_RE = re.compile(
+    r'^(?:대전광역시|대전|세종특별자치시|세종|충청남도|충남|충청북도|충북)\s+')
+DISTRICT_HEAD_RE = re.compile(r'^[가-힣]+(?:구|군)\s+')
+DONG_HEAD_RE = re.compile(r'^[가-힣0-9]+(?:동|읍|면)\s+')
+
+
+def title_head(title):
+    """글 제목의 '｜' 앞 — 무엇을 했는지가 먼저 오는 자리."""
+    return str(title or '').split(TITLE_BREAK)[0].strip()
+
+
+def clip_title(value, limit):
+    """낱말 경계에서 limit 자 이내로 줄인다(낱말 하나가 넘게 길면 그 낱말을 자른다).
+    화면 제목이 낱말 중간에서 끊기지 않게 하려는 것이고, 빈 값이 되면 첫 limit 자를 쓴다."""
+    text = re.sub(r'\s+', ' ', str(value or '')).strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    if ' ' in cut:
+        cut = cut.rsplit(' ', 1)[0]
+    return cut.strip() or text[:limit].strip()
+
+
+def display_title(a, titles=None):
+    """화면에 보이는 제목 — 글의 shortTitle → 표 → 글 제목에서 줄인 값."""
+    given = str(a.get('shortTitle') or (SHORT_TITLES if titles is None else titles).get(a.get('slug'), '') or '').strip()
+    if given:
+        return clip_title(given, DISPLAY_TITLE_MAX)
+    # 안내 글(견적·계약·보증·공정 설명)은 15자 규칙 대상이 아니다 — 물음·설명 문장이 제목이라 줄이면 뜻이 상한다.
+    if not a.get('caseSummary'):
+        return re.sub(r'\s+', ' ', str(a.get('title') or '')).strip()
+    head = title_head(a.get('title')) or str(a.get('title') or '').strip()
+    for pattern in (REGION_HEAD_RE, DISTRICT_HEAD_RE, DONG_HEAD_RE):
+        stripped = pattern.sub('', head, count=1)
+        if stripped and len(stripped) < len(head):
+            head = stripped.strip()
+    return clip_title(head, DISPLAY_TITLE_MAX)
+
+
+def seo_title(a, titles=None):
+    """검색에 보이는 제목 — 글의 seoTitle → 표의 '_seo' 칸 → 글 제목의 '｜' 앞(41자 이내면) → 줄인 값.
+    글 제목 전체가 41자 이내면 그대로 쓴다(지역·세부 공정이 다 들어 있다)."""
+    given = str(a.get('seoTitle') or SEO_TITLES.get(a.get('slug'), '') or '').strip()
+    if given:
+        return clip_title(given, SEO_TITLE_MAX)
+    full = re.sub(r'\s+', ' ', str(a.get('title') or '')).strip()
+    if len(full) <= SEO_TITLE_MAX:
+        return full
+    head = title_head(full)
+    if head and len(head) <= SEO_TITLE_MAX:
+        return head
+    return clip_title(full, SEO_TITLE_MAX)
 
 
 def post_extras(slug, extras=None):
@@ -315,8 +423,10 @@ def write_rss(insights):
     print('생성: rss.xml(%d건)' % len(insights))
 
 
-def article_html(a, insights, area_link=None, extras=None):
+def article_html(a, insights, area_link=None, extras=None, titles=None):
     url = f'{BASE}/posts/{a["slug"]}.html'
+    shown = display_title(a, titles)          # 화면(<h1>·관련 글) — 15자 이내
+    searched = seo_title(a, titles)           # 검색(<title>·OG·구조화 데이터) — 지역·세부 공정
     keywords, naver_blog = post_extras(a['slug'], extras)
     keywords_meta = f'\n  <meta name="keywords" content="{esc(", ".join(keywords))}" />' if keywords else ''
     extras_slot = extras_markup(keywords, naver_blog)
@@ -402,12 +512,12 @@ def article_html(a, insights, area_link=None, extras=None):
     related = select_related(a, insights)
     related_html = '\n'.join(f'''          <a class="insight-card" href="{esc(x['slug'])}.html">
             <span class="ic-cover" style="background:{shade_cover(x.get('cover'))}">{f'<img class="ic-image" src="../{esc(x["image"])}"{case_extra(x.get("image"), SIZES_CARD, "../")} alt="{esc(x.get("imageAlt") or x["title"])}" loading="lazy" decoding="async">' if x.get('image') else ''}<span class="ic-cat">{esc(x.get('category'))}</span></span>
-            <span class="ic-body"><b>{esc(x['title'])}</b><span class="ic-meta">{esc(x.get('date'))} · {esc(x.get('readMin'))}분 읽기</span></span>
+            <span class="ic-body"><b>{esc(display_title(x, titles))}</b><span class="ic-meta">{esc(x.get('date'))} · {esc(x.get('readMin'))}분 읽기</span></span>
           </a>''' for x in related)
     ld_obj = {
         '@context': 'https://schema.org',
         '@type': 'BlogPosting',
-        'headline': a['title'],
+        'headline': searched,
         'description': a.get('excerpt', ''),
         'articleSection': a.get('category', ''),
         'datePublished': a.get('date', ''),
@@ -437,7 +547,7 @@ def article_html(a, insights, area_link=None, extras=None):
         'itemListElement': [
             {'@type': 'ListItem', 'position': 1, 'name': '만물인테리어', 'item': BASE + '/'},
             {'@type': 'ListItem', 'position': 2, 'name': '현장 기록', 'item': BASE + '/blog.html'},
-            {'@type': 'ListItem', 'position': 3, 'name': a['title'], 'item': url},
+            {'@type': 'ListItem', 'position': 3, 'name': searched, 'item': url},
         ],
     }, ensure_ascii=False)
     sources = a.get('sources') or []
@@ -476,7 +586,7 @@ def article_html(a, insights, area_link=None, extras=None):
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{esc(a['title'])} · 만물인테리어</title>
+  <title>{esc(searched)} · 만물인테리어</title>
   <meta name="description" content="{esc(a.get('excerpt'))}" />{keywords_meta}
   <meta name="theme-color" content="#b8895a" />
   <link rel="canonical" href="{url}" />
@@ -484,12 +594,12 @@ def article_html(a, insights, area_link=None, extras=None):
   <meta property="og:locale" content="ko_KR" />
   <meta property="og:site_name" content="만물인테리어" />
   <meta property="og:url" content="{url}" />
-  <meta property="og:title" content="{esc(a['title'])} · 만물인테리어" />
+  <meta property="og:title" content="{esc(searched)} · 만물인테리어" />
   <meta property="og:description" content="{esc(a.get('excerpt'))}" />
   <meta property="og:image" content="{img_abs}" />{image_dimension_meta}
   <meta property="og:image:alt" content="{esc(img_alt)}" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="{esc(a['title'])} · 만물인테리어" />
+  <meta name="twitter:title" content="{esc(searched)} · 만물인테리어" />
   <meta name="twitter:description" content="{esc(a.get('excerpt'))}" />
   <meta name="twitter:image" content="{img_abs}" />
   <meta name="twitter:image:alt" content="{esc(img_alt)}" />
@@ -531,7 +641,7 @@ def article_html(a, insights, area_link=None, extras=None):
         <article class="post">
           <a class="post-back" href="../blog.html">← 인사이트 목록</a>
           <span class="post-cat">{esc(a.get('category'))}</span>
-          <h1 class="post-title">{esc(a['title'])}</h1>
+          <h1 class="post-title">{esc(shown)}</h1>
           <p class="post-meta">{esc(a.get('date'))} · {esc(a.get('readMin'))}분 읽기{(' · 수정 ' + esc(a['updated'])) if a.get('updated') and a['updated'] != a.get('date') else ''}</p>
           <div class="post-cover" style="background:{shade_cover(a.get('cover'))}">{cover_img}</div>{summary_slot}
           <div class="post-body">
@@ -587,7 +697,20 @@ def case_search_text(a):
     ])
 
 
-def list_markup(insights, area_pages=None, topic_pages=None):
+def title_map_markup(insights, titles=None):
+    """blog.html 안에 두는 작은 제목 표 — js/blog.js 의 옛 글 보기(blog.html?post=)가 같은 화면 제목·검색 제목을 쓴다.
+    표(scripts/post-short-titles.json)는 공개 산출물이 아니라서(scripts/ 는 공개하지 않는다) 화면에 필요한 값만 함께 굽는다."""
+    table = {}
+    for a in insights:
+        shown = display_title(a, titles)
+        searched = seo_title(a, titles)
+        if shown != str(a.get('title') or '').strip() or searched != str(a.get('title') or '').strip():
+            table[str(a.get('slug') or '')] = {'short': shown, 'seo': searched}
+    return ('        <script type="application/json" id="caseTitleMap">'
+            + json.dumps(table, ensure_ascii=False, separators=(',', ':')) + '</script>\n')
+
+
+def list_markup(insights, area_pages=None, topic_pages=None, titles=None):
     """js/blog.js 의 renderList 와 **같은 구조**의 목록 마크업.
 
     area_pages(선택, 2026-11-25): [(구, 쪽 slug, 사례 글 목록)] — 머리 아래에 대전 구별 현장 기록 링크를 둔다.
@@ -633,7 +756,7 @@ def list_markup(insights, area_pages=None, topic_pages=None):
             '        </a>' % (
                 esc(featured.get('slug')), case_group(featured), esc(featured.get('date')), esc(case_search_text(featured)),
                 shade_cover(featured.get('cover') or '#d8c3a5'),
-                featured_image, esc(featured.get('category')), esc(featured.get('title')), esc(featured.get('excerpt')),
+                featured_image, esc(featured.get('category')), esc(display_title(featured, titles)), esc(featured.get('excerpt')),
                 esc(featured.get('date')), esc(featured.get('readMin'))))
 
     cards = {key: [] for key, _ in groups}
@@ -658,7 +781,7 @@ def list_markup(insights, area_pages=None, topic_pages=None):
             '          </a>' % (
                 esc(a.get('slug')), case_group(a), esc(a.get('date')), esc(case_search_text(a)),
                 shade_cover(a.get('cover') or '#d8c3a5'), img,
-                esc(a.get('category')), esc(a.get('title')), esc(a.get('excerpt')),
+                esc(a.get('category')), esc(display_title(a, titles)), esc(a.get('excerpt')),
                 esc(a.get('date')), esc(a.get('readMin'))))
     grouped_html = ''
     descriptions = {
@@ -679,6 +802,7 @@ def list_markup(insights, area_pages=None, topic_pages=None):
             + '\n          </div>\n        </section>\n')
     return (
         '      <div class="container" id="blogRoot">\n'
+        + title_map_markup(insights, titles) +
         '        <div class="case-editorial-header">\n'
         '        <div class="section-head">\n'
         '          <span class="eyebrow">ACTUAL WORK</span>\n'
@@ -714,7 +838,7 @@ def list_markup(insights, area_pages=None, topic_pages=None):
         '      </div>')
 
 
-def write_blog_list(insights, area_pages=None, topic_pages=None):
+def write_blog_list(insights, area_pages=None, topic_pages=None, titles=None):
     """blog.html 의 #blogRoot 블록을 정적 목록으로 교체한다."""
     path = os.path.join(ROOT, 'blog.html')
     with open(path, encoding='utf-8') as f:
@@ -732,7 +856,7 @@ def write_blog_list(insights, area_pages=None, topic_pages=None):
         print('건너뜀: #blogRoot 닫는 태그를 찾지 못했습니다')
         return False
     end += len('\n      </div>')
-    new = html_src[:start] + list_markup(insights, area_pages, topic_pages) + html_src[end:]
+    new = html_src[:start] + list_markup(insights, area_pages, topic_pages, titles) + html_src[end:]
     if new == html_src:
         print('blog.html 변경 없음')
         return False
@@ -877,7 +1001,7 @@ def collection_groups(items):
 
 
 def collection_page_html(*, url, title, name, desc, lead, eyebrow, about, items, meta_of, extra_line='', others_html='',
-                         body_class='stories-page area-page'):
+                         body_class='stories-page area-page', titles=None):
     """사례 글 묶음 쪽 한 장 — 대전 구별 쪽(area/)과 주제별 쪽(topic/)이 같이 쓴다(2026-12-11 에 area_html 에서 떼어 냄, 구별 쪽 글자는 그대로).
     name = h1·구조화 데이터 이름, lead = 머리 아래 한 문단(사실만), meta_of(글) = 카드 아래 줄(날짜 등), extra_line = 사례 목록 위에 두는 한 줄(HTML)."""
     n = len(items)
@@ -903,7 +1027,7 @@ def collection_page_html(*, url, title, name, desc, lead, eyebrow, about, items,
             f'          <a class="insight-card" href="../posts/{esc(a["slug"])}.html" data-group="{case_group(a)}">\n'
             f'            <span class="ic-cover" style="background:{shade_cover(a.get("cover") or "#d8c3a5")}">{img}<span class="ic-cat">{esc(a.get("category"))}</span></span>\n'
             '            <span class="ic-body">\n'
-            f'              <b>{esc(a.get("title"))}</b>\n'
+            f'              <b>{esc(display_title(a, titles))}</b>\n'
             f'              <span class="ic-excerpt">{esc(a.get("excerpt"))}</span>\n'
             f'              <span class="ic-meta"><span>{meta_of(a)}</span><span class="ic-readmore" aria-hidden="true">기록 읽기 ↗</span></span>\n'
             '            </span>\n'
@@ -1049,7 +1173,7 @@ def collection_page_html(*, url, title, name, desc, lead, eyebrow, about, items,
 '''
 
 
-def area_html(gu, page_slug, items, area_pages, areas):
+def area_html(gu, page_slug, items, area_pages, areas, titles=None):
     url = f'{BASE}/area/{page_slug}.html'
     n = len(items)
     groups = collection_groups(items)
@@ -1075,10 +1199,10 @@ def area_html(gu, page_slug, items, area_pages, areas):
         lead=(f'만물인테리어가 대전 {gu}에서 작업한 현장 기록 {n}건을 최신순으로 모았습니다. '
               '각 기록에 적힌 동네·단지와 작업 내용 그대로이며, 동·호수와 고객 정보는 공개하지 않습니다.'),
         eyebrow='DAEJEON AREA RECORD', about={'@type': 'Place', 'name': f'대전광역시 {gu}'},
-        items=items, meta_of=meta_of, extra_line=dong_line, others_html=others_html)
+        items=items, meta_of=meta_of, extra_line=dong_line, others_html=others_html, titles=titles)
 
 
-def write_area_pages(area_pages, areas):
+def write_area_pages(area_pages, areas, titles=None):
     """area/daejeon-<구>.html 을 만든다. 대상이 아닌 남은 쪽은 지우지 않고 알린다(ensure-area-pages 가 막는다)."""
     outdir = os.path.join(ROOT, 'area')
     os.makedirs(outdir, exist_ok=True)
@@ -1086,7 +1210,7 @@ def write_area_pages(area_pages, areas):
     for gu, slug, items in area_pages:
         path = os.path.join(outdir, slug + '.html')
         with open(path, 'w', encoding='utf-8') as f:
-            f.write(area_html(gu, slug, items, area_pages, areas))
+            f.write(area_html(gu, slug, items, area_pages, areas, titles))
         known.add(slug + '.html')
         print('생성: area/%s.html(대전 %s 사례 %d건, lastmod %s)' % (slug, gu, len(items), area_lastmod(items)))
     for fn in sorted(os.listdir(outdir)):
@@ -1169,7 +1293,7 @@ def topic_nav_markup(topic_pages):
             '        </nav>\n')
 
 
-def topic_html(page_slug, topic, items, topic_pages):
+def topic_html(page_slug, topic, items, topic_pages, titles=None):
     url = f'{BASE}/topic/{page_slug}.html'
     n = len(items)
     label = str(topic['label']).strip()
@@ -1197,10 +1321,10 @@ def topic_html(page_slug, topic, items, topic_pages):
         url=url, title=f'{name} {n}건', name=name, desc=desc,
         lead=f'{head}을 최신순으로 모았습니다. 각 기록에 적힌 동네·단지와 작업 내용 그대로이며, 동·호수와 고객 정보는 공개하지 않습니다.',
         eyebrow=eyebrow, about=about, items=items, meta_of=lambda a: esc(a.get('date')),
-        others_html=others_html, body_class='stories-page area-page topic-page')
+        others_html=others_html, body_class='stories-page area-page topic-page', titles=titles)
 
 
-def write_topic_pages(topic_pages):
+def write_topic_pages(topic_pages, titles=None):
     """topic/<slug>.html 을 만든다. 대상이 아닌 남은 쪽은 지우지 않고 알린다(ensure-topic-pages 가 막는다)."""
     outdir = os.path.join(ROOT, 'topic')
     if not topic_pages and not os.path.isdir(outdir):
@@ -1210,7 +1334,7 @@ def write_topic_pages(topic_pages):
     for slug, topic, items in topic_pages:
         path = os.path.join(outdir, slug + '.html')
         with open(path, 'w', encoding='utf-8') as f:
-            f.write(topic_html(slug, topic, items, topic_pages))
+            f.write(topic_html(slug, topic, items, topic_pages, titles))
         known.add(slug + '.html')
         print('생성: topic/%s.html(%s 사례 %d건, lastmod %s)' % (slug, topic['label'], len(items), topic_lastmod(items)))
     for fn in sorted(os.listdir(outdir)):
@@ -1343,7 +1467,7 @@ def leak_card_defaults(a):
     return {'caption': caption, 'small': f"누수·배관 안내 글 · {a.get('date')}", 'button': LEAK_CARD_BUTTON_GUIDE}
 
 
-def leak_card_html(a, fields=None):
+def leak_card_html(a, fields=None, titles=None):
     """카드 한 장. fields = scripts/leak-cards.json cards[slug] — html 이면 그 줄 그대로(옛 카드), 아니면 틀에 칸을 채운다."""
     fields = fields or {}
     if fields.get('html'):
@@ -1366,14 +1490,14 @@ def leak_card_html(a, fields=None):
         '            </a>\n'
         '            <div class="case-copy">\n'
         f'              <small>{esc(f["small"])}</small>\n'
-        f'              <h3>{esc(a.get("title"))}</h3>\n'
+        f'              <h3>{esc(display_title(a, titles))}</h3>\n'
         f'              <p>{esc(a.get("excerpt"))}</p>\n'
         f'              <a class="text-button" href="posts/{slug}.html">{esc(f["button"])}{LEAK_CARD_ARROW}</a>\n'
         '            </div>\n'
         '          </article>\n')
 
 
-def write_leak_cards(insights):
+def write_leak_cards(insights, titles=None):
     """leak.html #cases 카드 칸을 다시 그린다. 카드를 붙인 글 목록을 돌려준다(누수 쪽 sitemap lastmod 에 쓴다)."""
     data = load_leak_cards()
     plan = leak_card_plan(insights, data)
@@ -1388,7 +1512,7 @@ def write_leak_cards(insights):
         print('건너뜀: leak.html 에서 #cases 카드 칸을 찾지 못했습니다')
         return plan
     grid += len(LEAK_CASES_GRID)
-    markup = ''.join(leak_card_html(a, cards.get(a['slug'])) for a in plan)
+    markup = ''.join(leak_card_html(a, cards.get(a['slug']), titles) for a in plan)
     new = src[:grid] + markup + src[end:]
     if new == src:
         print('leak.html 카드 칸 변경 없음(%d장)' % len(plan))
@@ -1435,16 +1559,18 @@ def home_latest_plan(insights):
     return plan
 
 
-def home_latest_fields(a):
-    """카드의 굵은 줄·작은 줄 — 제목의 '｜' 앞뒤(뒤가 없으면 소개글)."""
+def home_latest_fields(a, titles=None):
+    """카드의 굵은 줄·작은 줄 — 굵은 줄은 화면 제목(15자 이내), 작은 줄은 글 제목의 '｜' 뒤(없으면 소개글)."""
     title = str(a.get('title') or '').strip()
-    head, _, tail = title.partition('｜')
+    head, _, tail = title.partition(TITLE_BREAK)
     head, tail = head.strip(), tail.strip()
-    return {'title': head or title, 'desc': tail or str(a.get('excerpt') or '').strip()}
+    # 홈 카드 자격은 사례 글뿐이다 — 그 밖(안내 글)이면 '｜' 앞을 그대로 쓴다.
+    shown = display_title(a, titles) if a.get('caseSummary') else ''
+    return {'title': shown or head or title, 'desc': tail or str(a.get('excerpt') or '').strip()}
 
 
-def home_latest_card_html(a):
-    f = home_latest_fields(a)
+def home_latest_card_html(a, titles=None):
+    f = home_latest_fields(a, titles)
     img = str(a.get('image') or '')
     slug = esc(a['slug'])
     return (
@@ -1455,7 +1581,7 @@ def home_latest_card_html(a):
         '            </a>\n')
 
 
-def home_latest_markup(plan):
+def home_latest_markup(plan, titles=None):
     """index.html 의 '최근 현장 기록' 칸 한 벌(시작·끝 표시 포함). 붙일 글이 없으면 hidden 으로 숨긴다."""
     hidden = '' if plan else ' hidden'
     return (
@@ -1466,13 +1592,13 @@ def home_latest_markup(plan):
         '            <a class="service-case-link" href="blog.html?category=interior">인테리어 사례 모아보기 →</a>\n'
         '          </div>\n'
         '          <div class="real-work-grid" id="latestCasesGrid">\n'
-        + ''.join(home_latest_card_html(a) for a in plan) +
+        + ''.join(home_latest_card_html(a, titles) for a in plan) +
         '          </div>\n'
         '        </div>\n'
         + HOME_LATEST_END)
 
 
-def write_home_latest(insights):
+def write_home_latest(insights, titles=None):
     """index.html 의 home-latest-cases 표시 사이를 다시 그린다. 카드를 붙인 글 목록을 돌려준다(홈 sitemap lastmod 에 쓴다).
 
     칸을 그리지 못했으면(파일·표시 없음) 빈 목록 — 홈에 없는 카드 때문에 sitemap 홈 줄 날짜를 올리지 않는다.
@@ -1490,7 +1616,7 @@ def write_home_latest(insights):
     if start < 0 or end < 0:
         print('건너뜀: index.html 에서 home-latest-cases 표시를 찾지 못했습니다')
         return []
-    new = src[:start] + home_latest_markup(plan) + src[end + len(HOME_LATEST_END):]
+    new = src[:start] + home_latest_markup(plan, titles) + src[end + len(HOME_LATEST_END):]
     if new == src:
         print('index.html 최근 현장 기록 칸 변경 없음(%d장)' % len(plan))
         return plan
@@ -1658,13 +1784,14 @@ def main():
     area_pages = area_pages_for(insights, areas)
     area_link_by_slug = {a['slug']: (gu, slug) for gu, slug, items in area_pages for a in items}
     topic_pages = topic_pages_for(insights, load_post_topics())
+    titles = load_short_titles()
     outdir = os.path.join(ROOT, 'posts')
     os.makedirs(outdir, exist_ok=True)
     known = set()
     for a in insights:
         path = os.path.join(outdir, a['slug'] + '.html')
         with open(path, 'w', encoding='utf-8') as f:
-            f.write(article_html(a, insights, area_link_by_slug.get(a['slug'])))
+            f.write(article_html(a, insights, area_link_by_slug.get(a['slug']), titles=titles))
         known.add(a['slug'] + '.html')
         print('생성:', os.path.relpath(path, ROOT))
     # 2026-11-28: 공개한 뒤 내린 글의 옛 주소는 새 글로 보내는 작은 쪽으로 남긴다(scripts/post-redirects.json).
@@ -1681,14 +1808,14 @@ def main():
         if fn.endswith('.html') and fn not in known:
             os.remove(os.path.join(outdir, fn))
             print('삭제(글 없음):', 'posts/' + fn)
-    write_blog_list(insights, area_pages, topic_pages)
+    write_blog_list(insights, area_pages, topic_pages, titles)
     write_rss(insights)
     write_leak_case_index(insights)
     write_leak_reviews(reviews)
-    carded = write_leak_cards(insights)
-    home = write_home_latest(insights)
-    write_area_pages(area_pages, areas)
-    write_topic_pages(topic_pages)
+    carded = write_leak_cards(insights, titles)
+    home = write_home_latest(insights, titles)
+    write_area_pages(area_pages, areas, titles)
+    write_topic_pages(topic_pages, titles)
     write_sitemap(insights, area_pages, carded, home, topic_pages)
     print(f'완료 · {len(insights)}건')
 

@@ -4,6 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const { chromium } = require('playwright');
+const T = require('../scripts/lib/post-titles.cjs');
 const root = path.resolve(__dirname, '..');
 const site = JSON.parse(fs.readFileSync(path.join(root, 'data/site.json'), 'utf8'));
 const SLUG = 'winter-pipe-freeze-prevention-november';
@@ -41,7 +42,7 @@ for (const width of [320, 390, 1280]) {
     for (const route of ['posts/' + SLUG + '.html', 'blog.html?post=' + SLUG]) {
       await page.goto(origin + '/' + route);
       await page.locator('.post-title').waitFor();
-      assert.equal(await page.locator('.post-title').innerText(), article.title);
+      assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(article), article.slug);
       const figures = article.body.filter(b => b.img);
       assert.equal(await page.locator('.post-body .post-figure').count(), figures.length);
       for (const [i, b] of figures.entries()) {
@@ -77,7 +78,7 @@ test('390px 누수 랜딩 카드와 목록 검색에서 안내 글로 이어진�
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await card.locator('a.text-button').click();
   await page.locator('.post-title').waitFor();
-  assert.equal(await page.locator('.post-title').innerText(), article.title);
+  assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(article), article.slug);
   await page.goto(origin + '/blog.html');
   await page.locator('[data-case-filter="leak"]').click();
   await page.locator('#caseSearch').fill('동파');

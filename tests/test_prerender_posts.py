@@ -1,6 +1,7 @@
 import importlib.util
 from html.parser import HTMLParser
 import pathlib
+import html
 import unittest
 
 
@@ -380,7 +381,9 @@ class TopicPageTests(unittest.TestCase):
                          ['../posts/pipe-a.html', '../posts/pipe-b.html', '../posts/pipe-c.html'])
         self.assertNotIn('water-a', markup)
         self.assertNotIn('<b>가상</b>', markup)
-        self.assertIn('&lt;b&gt;가상&lt;/b&gt; 우수관 보수', markup)
+        # 2026-12-14: 카드 제목은 화면 제목(15자 이내)이다 — 이스케이프는 그대로 지켜야 한다.
+        self.assertIn('&lt;b&gt;가상&lt;/b&gt;', markup)
+        self.assertIn(html.escape(PRERENDER.display_title(items[0]), quote=True), markup)
         self.assertIn('"name": "\\u003cb\\u003e가상\\u003c/b\\u003e 우수관 보수"', markup, 'JSON-LD 안의 제목도 script 를 닫지 못하게')
         self.assertIn('<h1>우수관 현장 기록</h1>', markup)
         self.assertIn('<title>우수관 현장 기록 3건 · 만물인테리어</title>', markup)

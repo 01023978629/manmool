@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { findHidden, describeHidden } = require('../scripts/lib/hidden-terms.cjs');
 const fs = require('node:fs'), path = require('node:path');
+const T = require('../scripts/lib/post-titles.cjs');
 const root = path.resolve(__dirname, '..');
 const slug = 'daejeon-aluminum-window-screen-replacement-20261006';
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -66,8 +67,9 @@ test('사진 6장과 12개 축소본: JPEG 실재·EXIF 제거·망 교체 전�
 test('목록·인테리어 필터·RSS·사이트맵·정적 글의 사진과 상담이 연결된다', () => {
   const a = site.insights.find(a => a.slug === slug), post = read(`posts/${slug}.html`), blog = read('blog.html');
   assert.match(blog, new RegExp(`href="posts/${slug}\\.html"[^>]*data-group="interior"`));
-  assert.ok(blog.includes(a.title));
-  assert.ok(post.includes(a.title));
+  assert.ok(blog.includes(T.displayTitle(a)));
+  // 2026-12-14: 글 쪽은 화면 제목(15자 이내)과 검색 제목(<title>)으로 나뉜다.
+  assert.ok(post.includes(T.displayTitle(a)) && post.includes(T.seoTitle(a)));
   assert.ok(post.includes(a.place.note));
   assert.ok(post.includes(`href="https://01023978629.github.io/manmool/posts/${slug}.html"`));
   a.body.forEach(b => { assert.ok(post.includes(`src="../${b.img}"`)); assert.ok(post.includes(`<figcaption>${b.imgCaption}</figcaption>`)); });

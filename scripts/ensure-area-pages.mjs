@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PUBLIC_TREE_RULES } from './pages-artifact-policy.mjs';
+import T from './lib/post-titles.cjs';
 import hidden from './lib/hidden-terms.cjs';
 import areaRules from './lib/daejeon-areas.cjs';
 
@@ -112,6 +113,8 @@ for (const page of expected) {
   const linked = [...html.matchAll(/<a class="insight-card" href="\.\.\/posts\/([^"]+)\.html"/g)].map((m) => m[1]);
   check(JSON.stringify(linked) === JSON.stringify(page.items.map((a) => a.slug)),
     `${where}: 사례 카드가 대전 ${page.gu} 사례 ${n}건(최신순)과 다르다`, `${where} 사례 ${n}건`);
+  check(page.items.every((a) => html.includes(`<b>${T.displayTitle(a)}</b>`)),
+    `${where}: 카드 제목이 화면 제목(15자 이내)과 다르다`, `${where} 카드 제목`);
   check(html.includes(`<title>대전 ${page.gu} 현장 기록 ${n}건 · 만물인테리어</title>`) && (html.match(/<h1>/g) || []).length === 1 && html.includes(`<h1>대전 ${page.gu} 현장 기록</h1>`),
     `${where}: 제목·h1 이 "대전 ${page.gu} 현장 기록" 이 아니다`, `${where} 제목`);
   check(html.includes(`<link rel="canonical" href="${BASE}/${page.file}" />`), `${where}: canonical 이 자기 주소가 아니다`, `${where} canonical`);

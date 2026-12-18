@@ -8,6 +8,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
 const { chromium } = require('playwright');
 const C = require('../scripts/lib/case-checks.cjs');
+// 2026-12-14: 화면 제목은 15자 이내(표시) — 검색 제목(<title>)과 다르다.
+const T = require('../scripts/lib/post-titles.cjs');
 const root = path.resolve(__dirname, '..');
 const site = JSON.parse(fs.readFileSync(path.join(root, 'data/site.json'), 'utf8'));
 const cardsData = JSON.parse(fs.readFileSync(path.join(root, 'scripts/leak-cards.json'), 'utf8'));
@@ -67,7 +69,7 @@ for (const width of [320, 390, 1280]) {
       for (const route of ['posts/' + article.slug + '.html', 'blog.html?post=' + article.slug]) {
         await page.goto(origin + '/' + route);
         await page.locator('.post-title').waitFor();
-        assert.equal(await page.locator('.post-title').innerText(), article.title);
+        assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(article), article.slug);
         assert.equal(await page.locator('.post-body .post-figure').count(), figures.length, article.slug);
         for (const [i, b] of figures.entries()) {
           const figure = page.locator('.post-body .post-figure').nth(i);
@@ -115,7 +117,7 @@ test('모바일 목록: 대표 사례는 규칙대로, 각 글은 자기 분야 
     assert.equal(await link.count(), 1, article.slug);
     await link.click();
     await page.locator('.post-title').waitFor();
-    assert.equal(await page.locator('.post-title').innerText(), article.title);
+    assert.equal(await page.locator('.post-title').innerText(), T.displayTitle(article), article.slug);
   }
 });
 
@@ -137,7 +139,7 @@ for (const width of [390, 1280]) {
       assert.equal(await img.getAttribute('src'), article.image);
       assert.equal(await img.getAttribute('alt'), article.imageAlt);
       assert.ok(await img.evaluate(el => el.complete && el.naturalWidth > 0), article.slug);
-      assert.equal(await card.locator('h3').innerText(), article.title);
+      assert.equal(await card.locator('h3').innerText(), T.displayTitle(article), article.slug);
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     const first = articles.find(a => carded.has(a.slug)).slug;
