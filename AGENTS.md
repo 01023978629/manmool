@@ -4,6 +4,19 @@
 > 2026-09-06 확인: 공개 배포는 `scripts/build-pages-artifact.mjs`가 만든 `_site` 허용목록을 사용한다.
 > 아래 2026-08-10 상태·커밋·검사 개수는 과거 기록이다. 작업 전 최신 `origin/main`과 배포 결과를 확인한다.
 
+## 2026-12-18 코드·모바일 UI·SEO 점검 반영 (`pickle/manmool-lemon-review-fixes`, 초안 PR)
+
+피클2(레몬, `@pikeul251`)의 `manmool` 점검 결과(코드·SEO·모바일 UI) 가운데 실제 코드로 확인한 것을 반영한 **초안 PR**(병합은 대표 확인 뒤).
+
+- **모바일 모달 가림** — `css/styles.css` `.folio-modal` `z-index` 80 → 100(`.mobile-service-dock` 90 보다 위).
+- **없는 `?post=` 슬러그** — `js/blog.js` `renderNotFound()`: 정적 목록 대신 "요청하신 글을 찾을 수 없습니다" + `blog.html` 전체 목록 링크, `meta[name="robots"]` 를 `noindex,nofollow` 로(이 화면에서만). `blog.js?v=20261218-notfound1`.
+- **`esc()` · 필터 주소** — `js/blog.js` `esc()` 에 `'`(`&#39;`) 이스케이프 추가(`js/main.js escapeContent` 와 동일). `setupCaseFilters()` 가 분야를 바꿀 때 주소의 `?category=` 도 맞춘다(전체면 지운다). 검색어·정렬은 주소에 쓰지 않는다. 기존 `service-design.e2e` 의 "돌아오면 category=interior" 기대값은 `leak` 로 바꿨다.
+- **누수·A/S 지름길 '이전'** — `js/inquiry.js` `showStep()` 이 `stepBackTo[next]` 에 직전 단계를 적고, `#prevStep` 은 거기로 돌아간다(1→3 점프 뒤 이전 → 2단계가 아니라 1단계). 지름길 버튼 리스너 코드(`showStep(3)`)는 그대로 — `ensure-conversion-basics` 정규식 유지. `inquiry.js?v=20261218-prevstep1`.
+- **터치 영역·소형 화면** — `.sim-hot-dot::after` 로 48×48px(44 이상) 터치 영역(보이는 점 30/34px 그대로). `.case-finder-fields` 는 이미 `brand-system.css`·`site-polish.css` 의 `@media (max-width: 540px)` 에서 1열이라 손대지 않았다(360px 포함). `:has()` 미지원 브라우저용 `@supports not selector(:has(*))` 블록을 `styles.css` 끝에 더했다 — 상담 바가 있는 쪽의 `body` 꼴(`stories-page`·`story-page`·`office-page`)에 본문 아래 여백(구형 브라우저에서만 적용, `bathroom-check`·`privacy` 도 여백이 조금 붙는다).
+- **SEO** — `robots.txt` 에 `Disallow: /*?post=`(레거시 ?post= 중복본). 로컬·관리 전용 화면(`admin`·`case-new`·`mypage`·`field`·`as`)은 Pages 공개 산출물에 아예 없고 기존 검사(`ensure-admin-content-editor`·`ensure-case-new`·`ensure-project-complete`)가 robots.txt 에 이름을 적는 것을 막으므로 적지 않았다. `index.html` JSON-LD `hasOfferCatalog` Service `url` 의 없는 앵커를 실제 id 로: `bathroom-check.html#service`→`bathroom-check.html`, `topic/rain-pipe.html#service`→`topic/rain-pipe.html`, `leak.html#service`→`leak.html#services`(`#projectGuide` 는 id 가 있어 그대로). `ensure-business-identity.mjs` 가 Service `url` 의 쪽·앵커 존재를 본다. `sitemap.xml` 은 홈 줄 lastmod 만 2026-12-18 로 올렸다(다른 줄 그대로 — 일괄 덮어쓰기 안 함).
+- 새 화면 시험: `tests/case-finder.e2e.cjs`(없는 ?post= / 있는 글), `tests/inquiry-usability.e2e.cjs`(1→3→이전). `styles.css` 캐시 표시는 올리지 않았다 — 2026-11-28 때와 같은 이유(모든 글·구별 쪽의 `styles.css?v=` 와 고정 검사가 함께 움직인다).
+
+
 ## 2026-12-14 화면 제목 15자 이내 · 네이버 검색 제목 분리 (`pickle/naver-seo-short-titles-20261214`)
 
 대표 요청('화면 제목은 15자 이내, 네이버 검색용 제목·본문 첫 줄에는 대전·세부 공정 키워드 유지'). **병합하면 바로 공개된다.**

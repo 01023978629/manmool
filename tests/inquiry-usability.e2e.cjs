@@ -91,6 +91,31 @@ test('①-2 지름길을 누르면 평수·범위·항목을 건너뛰고 연락
   await page.context().close();
 });
 
+// 2026-12-18: 지름길로 1→3단계를 건너뛰었으면 '이전'은 건너뛴 2단계가 아니라 직전에 있던 1단계로 돌아간다.
+test('①-2b 지름길로 건너뛴 뒤 이전을 누르면 건너뛴 2단계가 아니라 1단계로 돌아간다', async () => {
+  const page = await openForm('?type=누수#inquiry');
+  await page.waitForTimeout(300);
+  await page.click('#leakShortcutGo');
+  await page.waitForTimeout(300);
+  assert.equal(await visible(page, '#iPhone'), true, '지름길 뒤 연락처 칸이 안 보인다(전제 확인)');
+  await page.click('#prevStep');
+  await page.waitForTimeout(300);
+  assert.equal(await visible(page, '#iRegion'), true, '이전을 눌렀는데 1단계 지역 칸이 안 보인다');
+  assert.equal(await visible(page, '#iPhone'), false, '이전을 눌렀는데 3단계 연락처가 남아 있다');
+  await page.context().close();
+
+  const asPage = await openForm();
+  await asPage.selectOption('#iType', 'A/S');
+  await asPage.waitForTimeout(200);
+  await asPage.click('#asShortcutGo');
+  await asPage.waitForTimeout(300);
+  assert.equal(await visible(asPage, '#iPhone'), true, 'A/S 지름길 뒤 연락처 칸이 안 보인다(전제 확인)');
+  await asPage.click('#prevStep');
+  await asPage.waitForTimeout(300);
+  assert.equal(await visible(asPage, '#iRegion'), true, 'A/S 지름길 뒤 이전을 눌렀는데 1단계 지역 칸이 안 보인다');
+  await asPage.context().close();
+});
+
 // A/S 연동 약속(2026-11-19): 시공했던 집의 A/S·하자도 평수·예산이 맞지 않는다 — 누수처럼 연락처로 바로 가고,
 // 요청 내용 칸은 '언제 시공한 곳인지, 어떤 증상인지'를 묻고, 메일 '공간' 줄 첫 칸은 정확히 'A/S' 다.
 test('①-3 A/S·하자를 고르면 연락처 지름길이 나오고 공간 첫 칸 A/S 로 접수된다', async () => {
