@@ -13,7 +13,8 @@
     const c = (v) => Math.max(0, Math.min(255, v));
     return '#' + ((c(((n >> 16) & 255) + amt) << 16) | (c(((n >> 8) & 255) + amt) << 8) | c((n & 255) + amt)).toString(16).padStart(6, '0');
   }
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // 2026-12-18: js/main.js escapeContent 와 같이 ' 도 이스케이프한다(속성 값·본문에 ' 가 그대로 들어가지 않게).
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // 2026-12-14: 정적 글(posts/)은 화면 제목 15자 이내·검색 제목(지역·세부 공정) 으로 나뉜다.
   // 옛 글 보기(blog.html?post=)도 같은 제목을 쓰도록 생성기가 blog.html 에 구워 둔 표를 읽는다.
   const titleMap = (() => {
@@ -278,6 +279,33 @@
     } catch (e) { /* noop */ }
   }
 
+  // 2026-12-18: 없는 글 주소(?post=)를 열면 정적 목록(전체 목록)을 그대로 보여 주지 않고 안내 + 전체 목록 링크를 띄운다.
+  // 검색에 잡히지 않게 noindex,nofollow 를 이 화면에서만 붙인다(blog.html 자체는 그대로 색인 대상).
+  function markNoindex() {
+    let meta = document.querySelector('meta[name="robots"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'robots');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', 'noindex,nofollow');
+  }
+
+  function renderNotFound() {
+    document.title = '요청하신 글을 찾을 수 없습니다 · 만물인테리어';
+    markNoindex();
+    if (!root) return;
+    root.innerHTML = `
+      <article class="post post-not-found">
+        <a class="post-back" href="blog.html">← 인사이트 목록</a>
+        <h1 class="post-title">요청하신 글을 찾을 수 없습니다</h1>
+        <div class="post-body">
+          <p class="post-excerpt">주소가 잘못되었거나 정리된 글입니다. 전체 현장 기록 목록에서 원하시는 글을 찾아보세요.</p>
+          <p><a class="btn btn-primary" href="blog.html">전체 목록 보기</a></p>
+        </div>
+      </article>`;
+  }
+
   function setupCaseFilters() {
     const form = document.getElementById('caseFinder');
     if (!form || form.dataset.ready) return;
@@ -356,7 +384,12 @@
       }
       if (save) {
         try {
-          history.replaceState({ ...history.state, manmoolCaseFinder: { group, query: input.value.slice(0, 120), sort: sort.value } }, '');
+          // 2026-12-18: 분야 선택을 주소의 ?category= 와도 맞춘다(전체면 지운다). 새로고침·공유·뒤로가기에서 같은 분야가 열린다.
+          // 검색어·정렬은 주소에 쓰지 않는다(방문 기록 상태에만 둔다).
+          const url = new URL(location.href);
+          if (group === 'all') url.searchParams.delete('category');
+          else url.searchParams.set('category', group);
+          history.replaceState({ ...history.state, manmoolCaseFinder: { group, query: input.value.slice(0, 120), sort: sort.value } }, '', url);
         } catch (_) { /* 방문 기록 사용이 제한되어도 검색은 동작한다. */ }
       }
     }
@@ -412,6 +445,7 @@
     }
     const found = slug && insights.find((x) => x.slug === slug);
     if (found) renderArticle(found, insights);
+    else if (slug) renderNotFound();
     else if (!root.querySelector('.insights-grid')) { renderList(insights); setupCaseFilters(); }
   }
 

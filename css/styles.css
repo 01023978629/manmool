@@ -684,7 +684,8 @@ body.content-preview .site-header { top: 46px; }
 @media (max-width: 560px) { .portfolio-cards { grid-template-columns: 1fr; } }
 
 /* ===== 사례 상세 모달 ===== */
-.folio-modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; }
+/* 2026-12-18: 폰 하단 고정 상담 바(.mobile-service-dock, z-index 90)보다 위에 떠야 한다 — 80 이면 모달 뒤로 가려진다. */
+.folio-modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; }
 .folio-modal[hidden] { display: none; }
 .folio-modal-backdrop { position: absolute; inset: 0; background: rgba(30,22,14,.6); backdrop-filter: blur(2px); }
 .folio-modal-panel { position: relative; background: var(--surface); border-radius: var(--radius); max-width: 860px; width: 100%; max-height: 88vh; overflow-y: auto; box-shadow: 0 30px 80px rgba(0,0,0,.4); }
@@ -944,6 +945,7 @@ body.content-preview .site-header { top: 46px; }
    그래서 '투명한 원 + 흰 숫자'가 아니라 '위에서 아래로 옅어지는 반투명 막 + 흰 숫자 + 그림자'로 만든다.
    막이 없으면 밝은 타일 위에서 흰 숫자가 사라지고, 막이 진하면 사진이 안 보인다. */
 .sim-hot-dot {
+  position: relative; /* ::after 터치 영역의 기준 */
   width: 30px; height: 30px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   font-size: 14px; font-weight: 800; color: #fff;
@@ -958,6 +960,8 @@ body.content-preview .site-header { top: 46px; }
   backdrop-filter: blur(2.5px) saturate(1.08);
   transition: background .18s ease, transform .18s ease;
 }
+/* 보이는 점은 30px(폰 34px) 그대로 두고, 손가락이 닿는 영역만 48×48px(44 이상) 로 넓힌다 — ::after 는 같은 버튼의 일부라 누르면 점이 눌린다. */
+.sim-hot-dot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; transform: translate(-50%, -50%); }
 .sim-hot.on .sim-hot-dot {
   background: radial-gradient(circle at 50% 38%, rgba(184, 137, 90, .72), rgba(125, 85, 40, .26) 78%);
   border-color: rgba(255, 255, 255, .9);
@@ -1341,3 +1345,12 @@ img.lb-shot, img.lb-cand-shot { object-fit: cover; }
   border-radius: 999px; padding: 0 18px; min-height: 44px; display: inline-flex; align-items: center; }
 .pp-map:hover { filter: brightness(.95); }
 @media (max-width: 560px) { .pp-map { width: 100%; justify-content: center; } }
+
+/* :has() 를 모르는 브라우저(2022년 이전 Safari·Firefox 등)에서도 폰 하단 고정 상담 바(.mobile-service-dock)가
+   마지막 내용을 가리지 않게 본문 아래 여백을 둔다. :has() 를 아는 브라우저는 위 @media(640px) 의 :has 규칙만 쓴다.
+   (여백은 상담 바가 있는 쪽의 body 꼴 — stories-page=목록·구별·주제, story-page=사례 글, office-page=관리사무소) */
+@supports not selector(:has(*)) {
+  @media (max-width: 640px) {
+    body.stories-page, body.story-page, body.office-page { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  }
+}
