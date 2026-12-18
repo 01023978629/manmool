@@ -240,7 +240,8 @@ for (const name of fs.readdirSync(path.join(ROOT, 'data')).filter((f) => f.endsW
     for (const x of ins) {
       if (!x || !x.slug) continue;
       checked++;
-      const n = blog.split(`posts/${x.slug}.html`).length - 1;
+      // 2026-12-19: blog.html 머리 구조화 데이터(CollectionPage ItemList)에도 글 주소가 들어가므로 카드 링크(href)만 센다.
+      const n = blog.split(`href="posts/${x.slug}.html"`).length - 1;
       if (n > 1)
         fail.push(`글 "${x.slug}" 카드가 blog.html 에 ${n}번 나온다 — 목록이 중복 누적됐다. 떠돌이 목록을 지우고 prerender-posts.py 를 돌려라`);
     }

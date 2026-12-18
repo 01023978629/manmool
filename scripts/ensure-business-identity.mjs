@@ -38,9 +38,15 @@ const pages = [
 ];
 
 const BUSINESS_TYPES = new Set(['LocalBusiness', 'HomeAndConstructionBusiness', 'Organization']);
-let nodes = 0, telLinks = 0, bizMentions = 0;
+// 2026-12-19: 전체 업체 엔티티(@id) 그래프. index.html 의 업체 노드 @id 하나로 모든 공개 쪽의 업체 노드·Service·글 저자를 묶는다.
+// 진입 4쪽(blog·leak·bathroom-check·office)과 생성 페이지(posts/·area/·topic/)에는 홈에서 이어지는 BreadcrumbList 가 있어야 한다.
+const MAIN_ID = 'https://01023978629.github.io/manmool/#business';
+const SITE_URL = 'https://01023978629.github.io/manmool/';
+const BREADCRUMB_ENTRY = ['blog.html', 'leak.html', 'bathroom-check.html', 'office.html'];
+let nodes = 0, telLinks = 0, bizMentions = 0, entityNodes = 0, serviceProviders = 0, blogPostings = 0, breadcrumbs = 0;
 for (const rel of pages) {
   const html = read(rel);
+  const pageNodes = [];
   // ① JSON-LD 의 업체 노드
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     let obj;
@@ -48,6 +54,7 @@ for (const rel of pages) {
     const walk = (o) => {
       if (Array.isArray(o)) return o.forEach(walk);
       if (!o || typeof o !== 'object') return;
+      pageNodes.push(o);
       if (BUSINESS_TYPES.has(o['@type']) && (o.telephone || o.taxID || o.address)) {
         nodes++;
         check(String(o.name || '').startsWith(NAME), `${rel}: 업체 노드 이름 "${o.name}" 이 정본 "${NAME}" 으로 시작하지 않는다`, `${rel} 이름`);
@@ -63,6 +70,59 @@ for (const rel of pages) {
     };
     walk(obj);
   }
+  // ①-1 업체 엔티티 @id 연결 — @id 가 메인 업체 @id 이거나(글 author/publisher·bathroom-check Service 등)
+  //      같은 쪽 업체 노드가 parentOrganization 으로 메인 @id 를 가리킨다(leak.html 의 지역 업체 노드).
+  for (const node of pageNodes) {
+    if (!BUSINESS_TYPES.has(node['@type'])) continue;
+    entityNodes++;
+    const parentId = (node.parentOrganization || {})['@id'];
+    check(node['@id'] === MAIN_ID || parentId === MAIN_ID,
+      `${rel}: ${node['@type']} 노드의 @id(${node['@id'] || '없음'})가 메인 업체 @id(${MAIN_ID})와 이어지지 않는다 — @id 를 메인으로 하거나 parentOrganization 에 @id 를 둔다`,
+      `${rel} 업체 @id 연결`);
+  }
+  // ①-2 Service provider 는 @id 참조만 — 업체 객체를 다시 적지 않고 메인 엔티티(또는 그 @id 로 이어진 같은 쪽 업체 노드)를 가리킨다.
+  for (const node of pageNodes) {
+    if (node['@type'] !== 'Service' || node.provider === undefined) continue;
+    serviceProviders++;
+    const provider = node.provider || {};
+    const pid = provider['@id'];
+    const onlyId = typeof provider === 'object' && !Array.isArray(provider) && Object.keys(provider).every((k) => k === '@id');
+    check(onlyId, `${rel}: Service "${node.name || ''}" 의 provider 가 @id 참조가 아니라 업체 객체를 다시 적었다 — { "@id": "${MAIN_ID}" } 로 가리켜라`, `${rel} Service provider 참조`);
+    const linked = pid === MAIN_ID || pageNodes.some((n) => n['@id'] === pid && BUSINESS_TYPES.has(n['@type'])
+      && (n['@id'] === MAIN_ID || (n.parentOrganization || {})['@id'] === MAIN_ID));
+    check(linked, `${rel}: Service provider @id(${pid || '없음'})가 메인 업체 @id(${MAIN_ID})로 이어지지 않는다`, `${rel} Service provider 연결`);
+  }
+  // ①-3 BlogPosting 저자·발행처 — 글마다 업체 @id·url 을 가리켜 전체 글이 한 업체 엔티티에 귀속된다.
+  for (const node of pageNodes) {
+    if (node['@type'] !== 'BlogPosting') continue;
+    blogPostings++;
+    for (const role of ['author', 'publisher']) {
+      const ref = node[role] || {};
+      check(ref['@id'] === MAIN_ID && ref.url === SITE_URL,
+        `${rel}: BlogPosting ${role} 에 업체 @id(${MAIN_ID})와 url(${SITE_URL})가 없다 — python3 scripts/prerender-posts.py`,
+        `${rel} BlogPosting ${role}`);
+    }
+  }
+  // ①-4 주요 진입 페이지·생성 페이지의 BreadcrumbList(홈 › …) — 없으면 검색 결과에 경로가 뜨지 않는다.
+  //      옛 주소 이동 쪽(noindex·refresh)은 본문 구조화 데이터가 없으므로 뺀다.
+  const isRedirect = /http-equiv="refresh"/i.test(html);
+  const needsCrumb = BREADCRUMB_ENTRY.includes(rel) || (!isRedirect && /^(?:posts|area|topic)\/[^/]+\.html$/.test(rel));
+  if (needsCrumb) {
+    const crumb = pageNodes.find((n) => n['@type'] === 'BreadcrumbList');
+    const items = crumb && Array.isArray(crumb.itemListElement) ? crumb.itemListElement : [];
+    const canonical = (html.match(/<link rel="canonical" href="([^"]+)"/) || [])[1] || '';
+    const urls = items.map((x) => x && x.item);
+    const sequential = items.length >= 2 && items.every((x, i) => x && x['@type'] === 'ListItem' && x.position === i + 1 && x.name && x.item);
+    check(!!crumb && sequential && urls[0] === SITE_URL && (!canonical || urls[urls.length - 1] === canonical),
+      `${rel}: BreadcrumbList 가 없거나 '홈 › 현재 쪽' 계층이 아니다 — 홈에서 이어지는 BreadcrumbList 를 넣어라`, `${rel} BreadcrumbList`);
+    if (crumb) breadcrumbs++;
+  }
+  if (rel === 'bathroom-check.html') {
+    check(pageNodes.some((n) => n['@type'] === 'WebPage'), 'bathroom-check.html: WebPage 구조화 데이터가 없다', 'bathroom-check WebPage');
+  }
+  if (rel === 'blog.html') {
+    check(pageNodes.some((n) => n['@type'] === 'CollectionPage'), 'blog.html: CollectionPage 구조화 데이터가 없다 — python3 scripts/prerender-posts.py', 'blog CollectionPage');
+  }
   // ② 전화 링크는 전부 정본 번호
   for (const m of html.matchAll(/href="tel:([^"]+)"/g)) {
     telLinks++;
@@ -75,7 +135,11 @@ for (const rel of pages) {
     check(m[1] === BIZ, `${rel}: 본문 사업자번호 "${m[1]}" ≠ 정본 "${BIZ}"`, `${rel} 본문 사업자번호`);
   }
 }
-check(nodes >= 3, `업체 구조화 데이터 노드가 ${nodes}개뿐이다(index·leak·office 최소 3)`, `업체 노드 ${nodes}개 대조`);
+check(nodes >= 2, `업체 구조화 데이터 노드가 ${nodes}개뿐이다(index·leak 최소 2 — 나머지 쪽은 @id 참조로 이어진다)`, `업체 노드 ${nodes}개 대조`);
+check(entityNodes >= 3, `업체 엔티티(@id) 노드가 ${entityNodes}개뿐이다`, `업체 엔티티(@id) 노드 ${entityNodes}개`);
+check(serviceProviders >= 5, `Service provider 참조가 ${serviceProviders}개뿐이다(index 4종·leak·office·bathroom-check 최소 7)`, `Service provider ${serviceProviders}개`);
+check(blogPostings >= 60, `BlogPosting 이 ${blogPostings}개뿐이다 — 글 페이지 생성이 빠졌나`, `BlogPosting ${blogPostings}개`);
+check(breadcrumbs >= 4, `BreadcrumbList 를 확인한 쪽이 ${breadcrumbs}장뿐이다`, `BreadcrumbList ${breadcrumbs}장`);
 check(telLinks >= 60, `tel: 링크가 ${telLinks}개뿐이다 — 글 페이지 전화 버튼이 빠졌나`, `tel: 링크 ${telLinks}개 대조`);
 check(bizMentions >= 3, `본문 사업자번호 표기가 ${bizMentions}곳뿐이다`, `본문 사업자번호 ${bizMentions}곳 대조`);
 

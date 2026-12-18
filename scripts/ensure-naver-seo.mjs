@@ -31,7 +31,9 @@ const readIf = (rel) => { try { return read(rel); } catch { return null; } };
 const TITLE_MAX = 40;          // 진입 쪽 <title> (네이버 검색 결과에 잘리지 않는 길이)
 const DESCRIPTION_MAX = 80;    // 진입 쪽 meta description
 const POST_TITLE_MAX = 50;     // 사례 글 <title> — ' · 만물인테리어' 포함
-const OG_KEYS = ['og:type', 'og:title', 'og:description', 'og:url', 'og:image', 'og:site_name'];
+const OG_KEYS = ['og:type', 'og:title', 'og:description', 'og:url', 'og:image', 'og:site_name', 'og:locale', 'og:image:alt'];
+// 2026-12-19: 진입 5쪽·생성 페이지의 공유·크롤링 메타를 한 벌로 맞춘다.
+const TWITTER_CARD_META = /<meta\s+name="twitter:card"\s+content="summary_large_image"\s*\/?>/i;
 const REGION = /대전/;
 // 사례 글의 지역 낱말 — 글마다 대전·세종·청주·논산 등 현장이 다르다. 검색 제목은 글에 적힌 지역 낱말을 잃지 않아야 한다.
 const ANY_REGION = /대전|세종|청주|공주|논산|옥천|충남|충북|계룡|아산|천안/;
@@ -69,6 +71,8 @@ for (const rel of ENTRY_PAGES) {
   }
   check(attr(head, 'og:title').length > 0 && attr(head, 'og:title').length <= TITLE_MAX + 20,
     `${rel}: og:title 이 너무 길다(${attr(head, 'og:title').length}자)`, `${rel} og:title 길이`);
+  check(attr(head, 'og:locale') === 'ko_KR', `${rel}: og:locale 이 ko_KR 가 아니다`, `${rel} og:locale`);
+  check(TWITTER_CARD_META.test(head), `${rel}: twitter:card(summary_large_image) 가 없다`, `${rel} twitter:card`);
 }
 
 /* ② 홈 첫 화면 제목·푸터 ------------------------------------------------- */
@@ -115,8 +119,22 @@ for (const a of casePosts) {
   check(!sourceRegion || ANY_REGION.test(searchTitle), `${a.slug}: 검색 제목에 글의 지역 낱말이 없다 — "${searchTitle}"`, `${a.slug} 검색 제목 지역 낱말`);
   check(attr(head, 'og:title') === searchTitle && unescape((head.match(/<meta name="twitter:title" content="([^"]*)"/i) || [])[1] || '') === searchTitle,
     `${a.slug}: og:title·twitter:title 이 검색 제목과 다르다`, `${a.slug} 공유 제목`);
+  check(attr(head, 'og:locale') === 'ko_KR' && !!attr(head, 'og:image:alt') && TWITTER_CARD_META.test(head),
+    `${a.slug}: 공유·크롤링 메타(og:locale·og:image:alt·twitter:card)가 빠졌다 — python3 scripts/prerender-posts.py`, `${a.slug} 공유 메타`);
   const headline = (html.match(/"headline":\s*"((?:[^"\\]|\\.)*)"/) || [])[1] || '';
   check(headline && JSON.parse(`"${headline}"`) === T.seoTitle(a), `${a.slug}: 구조화 데이터 headline 이 검색 제목과 다르다`, `${a.slug} headline`);
+}
+
+/* ③-2 생성 묶음 쪽(area/·topic/)의 공유·크롤링 메타 ---------------------- */
+for (const dir of ['area', 'topic']) {
+  const abs = path.join(ROOT, dir);
+  if (!fs.existsSync(abs)) continue;
+  for (const f of fs.readdirSync(abs).filter((n) => n.endsWith('.html'))) {
+    const rel = `${dir}/${f}`;
+    const head = headOf(read(rel));
+    check(attr(head, 'og:locale') === 'ko_KR' && !!attr(head, 'og:image:alt') && TWITTER_CARD_META.test(head),
+      `${rel}: 공유·크롤링 메타(og:locale·og:image:alt·twitter:card)가 빠졌다 — python3 scripts/prerender-posts.py`, `${rel} 공유 메타`);
+  }
 }
 
 /* ④ 화면 제목 표 --------------------------------------------------------- */
