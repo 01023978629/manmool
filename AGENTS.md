@@ -4,6 +4,22 @@
 > 2026-09-06 확인: 공개 배포는 `scripts/build-pages-artifact.mjs`가 만든 `_site` 허용목록을 사용한다.
 > 아래 2026-08-10 상태·커밋·검사 개수는 과거 기록이다. 작업 전 최신 `origin/main`과 배포 결과를 확인한다.
 
+## 2026-12-19 레몬(@pikeul251) SEO 추가 개선 3건 (`pickle/manmool-lemon-seo-followup`, 초안 PR · #291 위에 적층)
+
+피클2(레몬, `@pikeul251`)의 `manmool` SEO 추가 개선안 3건을 반영한 **초안 PR**. base 는 `pickle/manmool-lemon-review-fixes`(#291)이고, **병합은 대표 확인 뒤**.
+
+- **진입 페이지 JSON-LD + 업체 엔티티(`@id`) 그래프 통합** — 메인 업체 `@id` 는 `https://01023978629.github.io/manmool/#business`(index.html).
+  - `blog.html`: 생성기 `scripts/prerender-posts.py`(`blog_jsonld_markup`·`apply_blog_jsonld`·`write_blog_jsonld`)가 `<!-- blog-jsonld:start/end -->` 사이에 `CollectionPage`(ItemList = 공개 글 전체, publisher = `#business` 참조) + `BreadcrumbList`(홈 › 현장 기록)를 넣는다. 표시가 없으면 `</head>` 앞에 넣는다.
+  - `bathroom-check.html`: `WebPage` + `Service`(욕실 방수, provider `{ "@id": "…/#business" }`) + `BreadcrumbList` 추가.
+  - `office.html`: Service provider 의 중복 `HomeAndConstructionBusiness` 객체를 `{ "@id": "…/#business" }` 참조로 바꾸고 Service `@id`·`BreadcrumbList` 추가. `leak.html`: 업체 노드에 `parentOrganization: { "@id": "…/#business" }` + `BreadcrumbList` 추가.
+  - `posts/*.html` 116편: `BlogPosting` `author`·`publisher` 에 `@id: …/#business`·`url: …/` 추가(생성기 재실행으로 글 전체 갱신).
+- **공유·크롤링 메타 일관화** — 진입 5쪽(`index`·`blog`·`leak`·`bathroom-check`·`office`) 모두 `og:locale="ko_KR"`·`og:image:alt`·`twitter:card="summary_large_image"`(blog·bathroom-check·office 에 twitter 5항목 보충). 생성 템플릿(`posts/`·`area/`·`topic/`)은 이미 같다. `scripts/ensure-naver-seo.mjs` 가 진입 5쪽·사례 글·`area/`·`topic/` 에서 이를 검사한다.
+- **내부 링크·sitemap·검증기** — `bathroom-check.html` 에 `topic/waterproof.html`·`topic/bathroom.html`·`topic/pipe.html` + 대표 글 3편, `office.html` 에 `topic/pipe.html`·`topic/waterproof.html`·`topic/rain-pipe.html` + 대표 글 3편 정적 링크(`.office-related-links`, `css/office.css?v=20261219-related1`).
+  `sitemap.xml` 의 `bathroom-check.html`·`office.html` `<lastmod>` 를 2026-08-10/09 → **2026-12-19** 로 갱신(`blog`·`leak` 줄은 생성기가 최신 글 날짜로 관리하므로 그대로).
+  `scripts/ensure-business-identity.mjs` 가 업체 노드 `@id`·`parentOrganization` 연결, Service provider 가 `@id` 참조인지, `BlogPosting` `author`/`publisher` 의 `@id`·`url`, 진입 4쪽(`blog`·`leak`·`bathroom-check`·`office`)·생성 페이지(`posts/`(이동 쪽 제외)·`area/`·`topic/`)의 `BreadcrumbList`(홈 › 현재 쪽, canonical 과 일치)를 검사한다.
+  `scripts/ensure-site-integrity.mjs` 의 blog 중복 카드 검사는 `href="posts/<slug>.html"` 만 센다(머리 ItemList 의 글 주소와 겹치지 않게).
+- 검사: `scripts/ensure-*.mjs` 전부 · `python3 -m unittest tests/test_prerender_posts.py` 51건(새 `BlogJsonLdTests` 4건) · 관련 Playwright e2e(`case-finder`·`case-pages`·`case-story`·`service-design`·`site-polish`·`unified-brand-design`·`page-recovery`·`leak-fee-range` 등) 통과.
+
 ## 2026-12-18 코드·모바일 UI·SEO 점검 반영 (`pickle/manmool-lemon-review-fixes`, 초안 PR)
 
 피클2(레몬, `@pikeul251`)의 `manmool` 점검 결과(코드·SEO·모바일 UI) 가운데 실제 코드로 확인한 것을 반영한 **초안 PR**(병합은 대표 확인 뒤).

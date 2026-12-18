@@ -656,3 +656,14 @@ body.office-page .site-footer { background: #071f29; }
   .office-button,
   .office-case-card { transition: none; }
 }
+
+/* 2026-12-19: 관리사무소 쪽 아래 관련 공정·현장 기록 링크 줄 */
+.office-related-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid #c9d3c0;
+}
+.office-related-links .office-text-link { margin-top: 0; }

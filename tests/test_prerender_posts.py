@@ -596,6 +596,69 @@ class HomeLatestTests(unittest.TestCase):
         self.assertLess(end, src.find('id="actualWorkGrid"'))
 
 
+class BlogJsonLdTests(unittest.TestCase):
+    """2026-12-19: blog.html 머리의 CollectionPage + BreadcrumbList, 글 저자·발행처 @id 연결."""
+
+    BASE = PRERENDER.BASE
+
+    @staticmethod
+    def scripts(markup):
+        import json as jsonlib, re
+        return [jsonlib.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', markup, re.S)]
+
+    def test_blog_jsonld_has_collection_page_and_breadcrumb(self):
+        insights = [{'slug': 'case-a', 'title': '<b>가상</b> 사례'}, {'slug': 'case-b', 'title': '가상 사례 둘'}]
+        markup = PRERENDER.blog_jsonld_markup(insights)
+        self.assertNotIn('<b>', markup, 'JSON-LD 안의 제목이 script 를 닫지 못하게')
+        nodes = self.scripts(markup)
+        collection = next(n for n in nodes if n['@type'] == 'CollectionPage')
+        self.assertEqual(collection['url'], self.BASE + '/blog.html')
+        self.assertEqual(collection['publisher'], {'@id': PRERENDER.BUSINESS_ID})
+        self.assertEqual(collection['mainEntity']['@type'], 'ItemList')
+        self.assertEqual(collection['mainEntity']['numberOfItems'], 2)
+        self.assertEqual([x['url'] for x in collection['mainEntity']['itemListElement']],
+                         [self.BASE + '/posts/case-a.html', self.BASE + '/posts/case-b.html'])
+        self.assertEqual(collection['mainEntity']['itemListElement'][0]['name'], '<b>가상</b> 사례')
+        crumbs = next(n for n in nodes if n['@type'] == 'BreadcrumbList')
+        self.assertEqual([(x['position'], x['name'], x['item']) for x in crumbs['itemListElement']],
+                         [(1, '만물인테리어', self.BASE + '/'), (2, '현장 기록', self.BASE + '/blog.html')])
+
+    def test_apply_blog_jsonld_replaces_markers_and_inserts_when_missing(self):
+        insights = [{'slug': 'case-a', 'title': '가상'}]
+        marked = '<head>\n' + PRERENDER.BLOG_JSONLD_START + '\n  <script>old</script>\n' + PRERENDER.BLOG_JSONLD_END + '\n</head>'
+        out = PRERENDER.apply_blog_jsonld(marked, insights)
+        self.assertNotIn('<script>old</script>', out)
+        self.assertIn('"@type": "CollectionPage"', out)
+        self.assertEqual(PRERENDER.apply_blog_jsonld(out, insights), out, '다시 돌려도 같다')
+        inserted = PRERENDER.apply_blog_jsonld('<head>\n</head>', insights)
+        self.assertIn('"@type": "BreadcrumbList"', inserted.split('</head>')[0])
+        self.assertTrue(inserted.endswith('</head>'))
+
+    def test_article_author_and_publisher_tie_to_business_entity(self):
+        article = {'slug': 'x', 'title': '제목', 'excerpt': '요약', 'category': '방수·설비', 'date': '2026-12-19',
+                   'readMin': 1, 'body': [{'h': '소제목', 'p': '본문'}]}
+        page = PRERENDER.article_html(article, [article])
+        import json as jsonlib, re
+        script = next(x for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)
+                      if '"BlogPosting"' in x)
+        node = jsonlib.loads(script)
+        for role in ('author', 'publisher'):
+            self.assertEqual(node[role]['@id'], PRERENDER.BUSINESS_ID)
+            self.assertEqual(node[role]['url'], self.BASE + '/')
+        self.assertIn('"@type": "BreadcrumbList"', page)
+
+    def test_current_repository_blog_jsonld_is_up_to_date(self):
+        import json as jsonlib
+        site = jsonlib.loads((ROOT / 'data' / 'site.json').read_text(encoding='utf-8'))
+        insights = sorted([a for a in site['insights'] if a.get('published', True) is not False],
+                          key=lambda a: str(a.get('date') or ''), reverse=True)
+        src = (ROOT / 'blog.html').read_text(encoding='utf-8')
+        self.assertEqual(PRERENDER.apply_blog_jsonld(src, insights, PRERENDER.load_short_titles()), src,
+                         'blog.html 구조화 데이터가 생성기 결과와 다르다 — python3 scripts/prerender-posts.py')
+        self.assertIn('"@type": "CollectionPage"', src)
+        self.assertIn('"@type": "BreadcrumbList"', src)
+
+
 class SitemapTests(unittest.TestCase):
     """2026-11-29: sitemap.xml 의 글·목록·구별 쪽 줄은 생성기가 맞춘다(다른 줄은 그대로)."""
 

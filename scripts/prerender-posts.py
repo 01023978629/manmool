@@ -48,9 +48,22 @@ DISPLAY_TITLE_MAX = 15   # 화면 제목 한계(공백 포함)
 SEO_TITLE_MAX = 41       # '<seo 제목> · 만물인테리어' 가 50자 안에 들어오는 값
 TITLE_BREAK = '｜'       # 글 제목에서 앞(무엇을 했나)·뒤(어떻게)를 가르는 표식
 
+# 전체 업체 엔티티(2026-12-19) — index.html 의 HomeAndConstructionBusiness @id. 글·목록의 구조화 데이터가
+# 모두 이 @id 를 가리켜야 검색엔진·AI 가 같은 업체로 묶는다.
+BUSINESS_ID = BASE + '/#business'
+SITE_URL = BASE + '/'
+BLOG_JSONLD_START = '  <!-- blog-jsonld:start -->'
+BLOG_JSONLD_END = '  <!-- blog-jsonld:end -->'
+
 
 def esc(s):
     return html.escape(str(s or ''), quote=True)
+
+
+def script_json(obj):
+    """JSON-LD 로 넣을 JSON — '<'·'>'·'&' 를 \\u 꼴로 바꿔 script 를 닫지 못하게 한다(JSON 값은 같다)."""
+    return (json.dumps(obj, ensure_ascii=False)
+            .replace('&', '\\u0026').replace('<', '\\u003c').replace('>', '\\u003e'))
 
 
 def load_extras(path=EXTRAS_PATH):
@@ -522,8 +535,8 @@ def article_html(a, insights, area_link=None, extras=None, titles=None, topic_li
         'articleSection': a.get('category', ''),
         'datePublished': a.get('date', ''),
         'image': img_abs,
-        'author': {'@type': 'Organization', 'name': '만물인테리어'},
-        'publisher': {'@type': 'Organization', 'name': '만물인테리어'},
+        'author': {'@type': 'Organization', '@id': BUSINESS_ID, 'name': '만물인테리어', 'url': SITE_URL},
+        'publisher': {'@type': 'Organization', '@id': BUSINESS_ID, 'name': '만물인테리어', 'url': SITE_URL},
         'mainEntityOfPage': url,
     }
     modified = article_modified_date(a)
@@ -716,6 +729,71 @@ def title_map_markup(insights, titles=None):
             table[str(a.get('slug') or '')] = {'short': shown, 'seo': searched}
     return ('        <script type="application/json" id="caseTitleMap">'
             + json.dumps(table, ensure_ascii=False, separators=(',', ':')) + '</script>\n')
+
+
+def blog_jsonld_markup(insights, titles=None):
+    """blog.html 머리의 구조화 데이터 — CollectionPage + BreadcrumbList(홈 › 현장 기록).
+
+    area/·topic/ 쪽에는 CollectionPage + BreadcrumbList 가 있는데 상위 허브인 blog.html 에만 없었다(2026-12-19).
+    목록(ItemList)은 area/·topic/ 쪽과 같은 꼴로 공개 글 전체를 싣는다. 업체 노드는 index.html 의 @id 참조다.
+    """
+    url = f'{BASE}/blog.html'
+    collection = {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        '@id': url + '#webpage',
+        'name': '대전 누수·배관·인테리어 현장 기록',
+        'url': url,
+        'description': '대전 누수·배관·욕실방수·미장 현장 기록과 인테리어 공정·견적·보증 안내. 동·호수와 고객 정보는 공개하지 않습니다.',
+        'inLanguage': 'ko-KR',
+        'publisher': {'@id': BUSINESS_ID},
+        'breadcrumb': {'@id': url + '#breadcrumb'},
+        'mainEntity': {
+            '@type': 'ItemList',
+            'numberOfItems': len(insights),
+            'itemListElement': [
+                {'@type': 'ListItem', 'position': i + 1, 'url': f'{BASE}/posts/{a["slug"]}.html', 'name': a.get('title')}
+                for i, a in enumerate(insights)],
+        },
+    }
+    crumbs = {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        '@id': url + '#breadcrumb',
+        'itemListElement': [
+            {'@type': 'ListItem', 'position': 1, 'name': '만물인테리어', 'item': SITE_URL},
+            {'@type': 'ListItem', 'position': 2, 'name': '현장 기록', 'item': url},
+        ],
+    }
+    return ('  <script type="application/ld+json">' + script_json(collection) + '</script>\n'
+            + '  <script type="application/ld+json">' + script_json(crumbs) + '</script>\n')
+
+
+def apply_blog_jsonld(html_src, insights, titles=None):
+    """blog.html 글자에서 blog-jsonld 표시 사이를 구조화 데이터로 바꾼다(표시가 없으면 </head> 앞에 넣는다)."""
+    inner = BLOG_JSONLD_START + '\n' + blog_jsonld_markup(insights, titles) + BLOG_JSONLD_END
+    start = html_src.find(BLOG_JSONLD_START)
+    end = html_src.find(BLOG_JSONLD_END, start + len(BLOG_JSONLD_START)) if start >= 0 else -1
+    if start >= 0 and end >= 0:
+        return html_src[:start] + inner + html_src[end + len(BLOG_JSONLD_END):]
+    at = html_src.find('</head>')
+    if at < 0:
+        return html_src
+    return html_src[:at] + inner + '\n' + html_src[at:]
+
+
+def write_blog_jsonld(insights, titles=None):
+    path = os.path.join(ROOT, 'blog.html')
+    with open(path, encoding='utf-8') as f:
+        html_src = f.read()
+    new = apply_blog_jsonld(html_src, insights, titles)
+    if new == html_src:
+        print('blog.html 구조화 데이터 변경 없음')
+        return False
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(new)
+    print('생성: blog.html 구조화 데이터(CollectionPage·BreadcrumbList)')
+    return True
 
 
 def list_markup(insights, area_pages=None, topic_pages=None, titles=None):
@@ -1828,6 +1906,7 @@ def main():
             os.remove(os.path.join(outdir, fn))
             print('삭제(글 없음):', 'posts/' + fn)
     write_blog_list(insights, area_pages, topic_pages, titles)
+    write_blog_jsonld(insights, titles)
     write_rss(insights)
     write_leak_case_index(insights)
     write_leak_reviews(reviews)
