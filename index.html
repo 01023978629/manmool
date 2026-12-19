@@ -257,7 +257,7 @@
   ]
 }
   </script>
-  <link rel="preload" as="image" href="assets/site/hero-interior.jpg" fetchpriority="high" />
+  <link rel="preload" as="image" href="assets/site/hero-interior.jpg" imagesrcset="assets/site/resized/hero-interior-480w.jpg 480w, assets/site/resized/hero-interior-960w.jpg 960w, assets/site/hero-interior.jpg 1600w" imagesizes="(max-width: 760px) calc(100vw - 48px), (max-width: 1160px) 94vw, 1120px" fetchpriority="high" />
   <link rel="icon" href="assets/site/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="assets/site/favicon-32.png" sizes="32x32" type="image/png" />
   <link rel="apple-touch-icon" href="assets/site/apple-touch-icon.png" />
@@ -266,6 +266,7 @@
   <link rel="stylesheet" href="css/service-design.css?v=20261130-service-cases" />
   <link rel="stylesheet" href="css/service-interior.css?v=20261214-design-hub-links" />
   <link rel="stylesheet" href="css/site-polish.css?v=20261125-reviews1" />
+  <link rel="stylesheet" href="css/home-intro.css?v=20261219-magazine" />
 </head>
 <body class="interior-page service-page">
   <a class="skip-link" href="#inquiry">상담 신청으로 건너뛰기</a>
@@ -321,7 +322,7 @@
           <p class="hero-desc" data-bind="company.description">대전 아파트·주택·상가의 공사 범위를 현장에서 확인하고, 자재·수량·제외사항을 나눈 서면 견적으로 안내합니다.</p>
           <div class="hero-actions">
             <a href="#inquiry" class="btn btn-primary btn-lg">무료 1차 상담 신청</a>
-            <a class="btn btn-ghost btn-lg" id="heroCall" href="tel:01023978629">📞 전화 상담</a>
+            <a class="btn btn-ghost btn-lg" id="heroCall" href="tel:01023978629">전화 상담</a>
             <a href="#" class="btn btn-kakao btn-lg" id="heroKakao" hidden>💬 카카오톡 상담</a>
           </div>
           <div class="hero-trust">
@@ -331,7 +332,7 @@
           </div>
         </div>
         <figure class="interior-hero-visual">
-          <img src="assets/site/hero-interior.jpg" srcset="assets/site/resized/hero-interior-480w.jpg 480w, assets/site/resized/hero-interior-960w.jpg 960w, assets/site/hero-interior.jpg 1600w" sizes="(max-width: 760px) 92vw, 560px" width="1600" height="900" alt="밝은 원목과 아이보리 색감의 거실 인테리어 참고 시안" fetchpriority="high" decoding="async" />
+          <img src="assets/site/hero-interior.jpg" srcset="assets/site/resized/hero-interior-480w.jpg 480w, assets/site/resized/hero-interior-960w.jpg 960w, assets/site/hero-interior.jpg 1600w" sizes="(max-width: 760px) calc(100vw - 48px), (max-width: 1160px) 94vw, 1120px" width="1600" height="900" alt="밝은 원목과 아이보리 색감의 거실 인테리어 참고 시안" fetchpriority="high" decoding="async" />
           <figcaption><span>공간을 생각하는 시작</span><small>디지털 참고 시안 · 실제 완공 사진 아님</small></figcaption>
           <a class="hero-record-link" href="blog.html?category=interior">실제 인테리어 공정 살펴보기 <span aria-hidden="true">↗</span></a>
         </figure>
@@ -351,9 +352,15 @@
         <h2 id="serviceCasesTitle">대전 인테리어 대표 시공 사례</h2>
         <p>대전 전 지역의 아파트·주택·상가에서 전체 리모델링과 욕실·주방·도배·바닥 부분공사를 상담합니다. 공사 범위와 자재·제외사항은 실측 후 서면 견적으로 안내합니다.</p>
         <ul class="service-case-guide-list">
-          <li><a href="posts/nangwol-namdaejeon-epyeonhan-33py-remodel-20261127.html"><strong>아파트 전체 리모델링 · 주방</strong><span>동구 낭월동 남대전 이편한세상 33평 · 욕실 2곳, 주방 수납, 중문, 도배·장판 전후</span></a></li>
-          <li><a href="posts/yeolmae-bathtub-area-waterproof-floor-screed-20261114.html"><strong>욕실 부분공사</strong><span>유성구 노은동 열매마을 · 욕조 철거 자리 방수와 바닥 부분 미장 단계</span></a></li>
-          <li><a href="posts/tanbang-house-floor-screed-20261112.html"><strong>도배·마루 전 바닥 준비</strong><span>서구 탄방동 주택 · 마감재를 깔기 전 방과 복도 바닥 미장 단계</span></a></li>
+          <li><a href="posts/nangwol-namdaejeon-epyeonhan-33py-remodel-20261127.html">
+              <img src="assets/cases/namdaejeon-epyeonhan-remodel-20261127-09.jpg" srcset="assets/cases/resized/namdaejeon-epyeonhan-remodel-20261127-09-480w.jpg 480w, assets/cases/resized/namdaejeon-epyeonhan-remodel-20261127-09-960w.jpg 960w" sizes="(max-width: 720px) 92vw, 360px" width="480" height="320" loading="lazy" decoding="async" alt="" />
+              <strong>아파트 전체 리모델링 · 주방</strong><span>동구 낭월동 남대전 이편한세상 33평 · 욕실 2곳, 주방 수납, 중문, 도배·장판 전후</span></a></li>
+          <li><a href="posts/yeolmae-bathtub-area-waterproof-floor-screed-20261114.html">
+              <img src="assets/cases/yeolmae-bathtub-screed-20261114-01.jpg" srcset="assets/cases/resized/yeolmae-bathtub-screed-20261114-01-480w.jpg 480w, assets/cases/resized/yeolmae-bathtub-screed-20261114-01-960w.jpg 960w" sizes="(max-width: 720px) 92vw, 360px" width="480" height="320" loading="lazy" decoding="async" alt="" />
+              <strong>욕실 부분공사</strong><span>유성구 노은동 열매마을 · 욕조 철거 자리 방수와 바닥 부분 미장 단계</span></a></li>
+          <li><a href="posts/tanbang-house-floor-screed-20261112.html">
+              <img src="assets/cases/tanbang-floor-screed-20261112-06.jpg" srcset="assets/cases/resized/tanbang-floor-screed-20261112-06-480w.jpg 480w, assets/cases/resized/tanbang-floor-screed-20261112-06-960w.jpg 960w" sizes="(max-width: 720px) 92vw, 360px" width="480" height="320" loading="lazy" decoding="async" alt="" />
+              <strong>도배·마루 전 바닥 준비</strong><span>서구 탄방동 주택 · 마감재를 깔기 전 방과 복도 바닥 미장 단계</span></a></li>
         </ul>
       </div>
     </section>
