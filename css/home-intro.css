@@ -1,0 +1,159 @@
+/* White magazine layout, loaded only on the interior homepage. */
+.interior-page.service-page {
+  --paper-ink: #26221f;
+  --paper-accent: #953e26;
+  --paper-rule: #ded9d3;
+  --paper-serif: "Iowan Old Style", "AppleMyungjo", "Nanum Myeongjo", Batang, serif;
+}
+.interior-page.service-page .site-header,
+.interior-page.service-page .hero,
+.interior-page.service-page .service-case-guide { background: white; }
+.interior-page.service-page .hero { padding: 0; }
+.interior-page.service-page .hero-inner {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 5%;
+  padding-block: clamp(32px, 4vw, 56px) 20px;
+}
+.interior-page.service-page .hero-text { display: contents; }
+.interior-page.service-page .hero .badge {
+  grid-column: 1;
+  align-self: end;
+  margin: 0 0 14px;
+  color: var(--paper-accent);
+  letter-spacing: .04em;
+}
+.interior-page.service-page .hero-title {
+  grid-area: 2 / 1 / 4;
+  align-self: start;
+  margin: 0;
+  font: 700 min(3.45vw, 48px)/1.3 var(--paper-serif);
+  letter-spacing: -.065em;
+  color: var(--paper-ink);
+}
+.interior-page.service-page .hero-desc {
+  grid-area: 1 / 2 / 3;
+  align-self: end;
+  margin: 0;
+  color: #474341;
+  font-size: 16px;
+  line-height: 1.78;
+  max-width: none;
+  text-wrap: pretty;
+}
+.interior-page.service-page .hero-actions {
+  grid-area: 3 / 2;
+  margin: 20px 0 0;
+  gap: 10px;
+}
+.interior-page.service-page .hero-actions .btn,
+.interior-page.service-page .header-cta {
+  border-radius: 3px;
+  box-shadow: none;
+}
+.interior-page.service-page .hero-actions .btn { padding: 14px 20px; }
+.interior-page.service-page .hero-actions .btn-primary {
+  background: var(--paper-accent);
+  color: white;
+  gap: 16px;
+}
+.interior-page.service-page .hero-actions .btn-primary::after { content: "↓"; }
+.interior-page.service-page .hero-actions .btn-primary:hover { background: #74311e; }
+.interior-page.service-page .hero-trust {
+  grid-area: 5 / 1 / auto / -1;
+  justify-content: center;
+  gap: 4vw;
+  margin: 0;
+  border: 0;
+  padding: 18px 0 0;
+  color: #59514c;
+}
+
+/* Keep the illustration disclosure attached to the panorama. */
+.interior-page.service-page .interior-hero-visual {
+  grid-area: 4 / 1 / auto / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 32px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--paper-rule);
+  border-radius: 0;
+  background: white;
+}
+.interior-page.service-page .interior-hero-visual img {
+  height: clamp(300px, 29vw, 440px);
+  object-position: center 59%;
+  border-radius: 0;
+}
+.interior-page.service-page .interior-hero-visual figcaption {
+  display: flex;
+  color: var(--paper-ink);
+  padding: 16px 0;
+  gap: 14px;
+  align-items: center;
+}
+.interior-page.service-page .interior-hero-visual figcaption small { color: #64615f; }
+.interior-page .hero-record-link {
+  margin: 0;
+  border: 0;
+  color: var(--paper-accent);
+  gap: 18px;
+  font-size: 14px;
+}
+.interior-page .hero-record-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.interior-page.service-page .service-jump-nav {
+  z-index: 35;
+  background: #faf8f5;
+  gap: clamp(8px, 3vw, 48px);
+}
+.interior-page.service-page .service-case-guide h2 {
+  font-family: var(--paper-serif);
+  letter-spacing: -.05em;
+  color: var(--paper-ink);
+}
+.interior-page.service-page .service-case-guide p { max-width: 48em; word-break: keep-all; }
+.interior-page.service-page .service-case-guide-list { gap: 24px; margin-top: 28px; }
+.interior-page.service-page .service-case-guide-list a {
+  align-content: start;
+  padding: 0 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--paper-rule);
+  border-radius: 0;
+  color: var(--paper-ink);
+  gap: 8px;
+}
+.interior-page .service-case-guide-list img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  margin-bottom: 8px;
+}
+.interior-page .service-case-guide-list strong { font-size: 18px; letter-spacing: -.035em; }
+.interior-page .service-case-guide-list strong::after { content: "↗"; float: right; color: var(--paper-accent); }
+.interior-page .service-case-guide-list a:hover { color: var(--paper-accent); }
+@media (max-width: 960px) {
+  .interior-page.service-page .service-jump-nav { gap: 0; padding-inline: 4px; }
+  .interior-page.service-page .service-jump-nav a { padding-inline: 4px; font-size: clamp(12px, 3.3vw, 14px); }
+  .interior-page.service-page .hero-actions .btn { padding: 12px; font-size: 14px; }
+}
+@media (max-width: 900px) {
+  .interior-page.service-page .hero-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding-block: 24px;
+  }
+  .interior-page.service-page .hero-title { font-size: min(7.6vw, 40px); }
+  .interior-page.service-page .hero .badge { align-self: start; }
+  .interior-page.service-page .hero-actions .btn { padding: 10px; min-height: 46px; flex: auto; }
+  .interior-page.service-page .interior-hero-visual { margin-top: 22px; }
+  .interior-page.service-page .interior-hero-visual img { height: min(65vw, 380px); }
+  .interior-page.service-page .interior-hero-visual figcaption { gap: 4px 12px; padding: 12px 0 0; }
+  .interior-page .hero-record-link { width: 100%; }
+  .interior-page.service-page .hero-desc { order: 1; margin-top: 16px; }
+  .interior-page.service-page .hero-trust { order: 2; gap: 6px 16px; }
+}
