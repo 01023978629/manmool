@@ -28,7 +28,7 @@
   align-self: start;
   margin: 0;
   font: 700 min(3.45vw, 48px)/1.3 var(--paper-serif);
-  letter-spacing: -.065em;
+  letter-spacing: -.035em;
   color: var(--paper-ink);
 }
 .interior-page.service-page .hero-desc {
@@ -132,8 +132,15 @@
   object-fit: cover;
   margin-bottom: 8px;
 }
-.interior-page .service-case-guide-list strong { font-size: 18px; letter-spacing: -.035em; }
-.interior-page .service-case-guide-list strong::after { content: "↗"; float: right; color: var(--paper-accent); }
+.interior-page .service-case-guide-list strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 18px;
+  letter-spacing: -.035em;
+}
+.interior-page .service-case-guide-list strong::after { content: "↗"; flex: 0 0 auto; color: var(--paper-accent); }
 .interior-page .service-case-guide-list a:hover { color: var(--paper-accent); }
 @media (max-width: 960px) {
   .interior-page.service-page .service-jump-nav { gap: 0; padding-inline: 4px; }
@@ -153,7 +160,9 @@
   .interior-page.service-page .interior-hero-visual { margin-top: 22px; }
   .interior-page.service-page .interior-hero-visual img { height: min(65vw, 380px); }
   .interior-page.service-page .interior-hero-visual figcaption { gap: 4px 12px; padding: 12px 0 0; }
-  .interior-page .hero-record-link { width: 100%; }
-  .interior-page.service-page .hero-desc { order: 1; margin-top: 16px; }
-  .interior-page.service-page .hero-trust { order: 2; gap: 6px 16px; }
+  .interior-page .hero-record-link { width: 100%; min-height: 44px; }
+  .interior-page.service-page .service-jump-nav a { min-height: 44px; }
+  /* 시각 순서를 DOM·키보드 포커스 순서와 맞춘다 — order 로 위치를 바꾸지 않는다. */
+  .interior-page.service-page .hero-desc { margin-top: 16px; }
+  .interior-page.service-page .hero-trust { gap: 6px 16px; }
 }
