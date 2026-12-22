@@ -122,6 +122,20 @@ check(bizMentions >= 3, `본문 사업자번호 표기가 ${bizMentions}곳뿐�
         `index.html Service "${label}" 에 @type·name·serviceType 이 다 있지 않다`, `Service ${label} 기본 필드`);
       check(((svc.provider || {})['@id']) === bizNode['@id'],
         `index.html Service "${label}" 의 provider @id 가 업체 @id 와 다르다 — 업체와 이어지지 않는다`, `Service ${label} provider`);
+      // 2026-12-18: Service url 이 가리키는 쪽·앵커(#service/#services)가 실제로 있는지 본다 — 없는 앵커는 검색엔진에 빈 신호다.
+      const SITE = 'https://01023978629.github.io/manmool/';
+      const svcUrl = String(svc.url || '');
+      const svcRest = svcUrl.startsWith(SITE) ? svcUrl.slice(SITE.length) : null;
+      let targetOk = false;
+      if (svcRest !== null) {
+        const [pathPart, anchor] = svcRest.split('#');
+        const target = pathPart ? decodeURIComponent(pathPart) : 'index.html';
+        try {
+          const targetHtml = read(target);
+          targetOk = !anchor || new RegExp(`id=["']${anchor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`).test(targetHtml);
+        } catch (e) { targetOk = false; }
+      }
+      check(targetOk, `index.html Service "${label}" 의 url(${svcUrl || '없음'})가 사이트 안의 쪽·앵커를 가리키지 않는다 — #service/#services 와 쪽 id 를 맞춰라`, `Service ${label} url 대상`);
       const areas = (Array.isArray(svc.areaServed) ? svc.areaServed : []).map((x) => (typeof x === 'string' ? x : x && x.name));
       const missing = ['대전 동구', '대전 중구', '대전 서구', '대전 유성구', '대전 대덕구'].filter((gu) => !areas.includes(gu));
       check(missing.length === 0,

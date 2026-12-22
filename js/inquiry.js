@@ -38,6 +38,8 @@
 
   const TOTAL_STEPS = 4;
   let step = 1;
+  // 2026-12-18: 단계별 '이전에 있던 단계'. 누수·A/S 지름길로 1→3단계를 건너뛰면 3단계의 이전은 2단계가 아니라 1단계다.
+  const stepBackTo = {};
   let CONFIG = {};
   let COMPANY = {};
   let SELECTED_DESIGN = null;
@@ -198,7 +200,9 @@
   }
 
   function showStep(n) {
-    step = Math.min(Math.max(n, 1), TOTAL_STEPS);
+    const next = Math.min(Math.max(n, 1), TOTAL_STEPS);
+    if (next > step) stepBackTo[next] = step;
+    step = next;
     document.querySelectorAll('.inquiry-form .step').forEach((f) => {
       f.hidden = +f.dataset.step !== step;
     });
@@ -622,7 +626,8 @@
     if (asShortcutGo) asShortcutGo.addEventListener('click', () => { showStep(3); });
 
     $('nextStep').addEventListener('click', advance);
-    $('prevStep').addEventListener('click', () => showStep(step - 1));
+    // '이전'은 직전에 실제로 있던 단계로 간다(건너뛴 2단계를 채워 넣지 않는다).
+    $('prevStep').addEventListener('click', () => showStep(stepBackTo[step] || step - 1));
     $('inquiryForm').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
 
     // Enter로 다음 단계 진행 (마지막 단계·textarea 제외)

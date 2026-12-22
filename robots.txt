@@ -5,7 +5,10 @@ Allow: /index.html
 Allow: /blog.html
 # 내부 업무 화면은 색인 제외 (각 페이지에도 noindex 적용)
 Disallow: /lead-inbox.html
+# 옛 글 보기(blog.html?post=<slug>)는 정적 글(posts/<slug>.html)과 같은 내용이다 — 중복 수집을 막는다(화면은 canonical 로도 정적 글을 가리킨다)
+Disallow: /*?post=
 # 내부 업무 문서(인수인계·README)는 색인하지 않는다
 Disallow: /*.md$
+# 로컬·관리 전용 화면은 공개 산출물(허용목록)에 아예 들어가지 않는다 — 주소를 알리지 않도록 적지 않는다.
 
 Sitemap: https://01023978629.github.io/manmool/sitemap.xml

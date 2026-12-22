@@ -350,6 +350,7 @@ test('잘못된 사례 분야는 전체로 돌아가고 잘못된 복원 상태�
 test('분야 링크로 진입한 뒤 선택을 바꾸고 글에서 돌아오면 URL 기본값보다 사용자 선택을 복원한다', async (t) => {
   const page = await openPublic(t, 'blog.html?category=interior');
   await page.locator('[data-case-filter="leak"]').click();
+  assert.equal(new URL(page.url()).searchParams.get('category'), 'leak', '분야를 바꿨는데 주소의 category 가 안 바뀐다');
   await page.locator('#caseSearch').fill('배관');
   await page.locator('#caseSort').selectOption('oldest');
   const results = page.locator('#blogRoot a[data-group]:visible');
@@ -359,7 +360,8 @@ test('분야 링크로 진입한 뒤 선택을 바꾸고 글에서 돌아오면 
   await page.waitForURL(`${origin}/${before[0]}`);
   await page.goBack({ waitUntil: 'networkidle' });
   await page.locator('#caseFinder').waitFor({ state: 'visible' });
-  assert.equal(new URL(page.url()).searchParams.get('category'), 'interior');
+  // 2026-12-18: 분야를 바꾸면 주소의 ?category= 도 함께 바뀐다 — 돌아왔을 때 주소와 화면 모두 마지막 선택(leak)을 가리킨다.
+  assert.equal(new URL(page.url()).searchParams.get('category'), 'leak');
   assert.equal(await page.locator('[data-case-filter="leak"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#caseSearch').inputValue(), '배관');
   assert.equal(await page.locator('#caseSort').inputValue(), 'oldest');

@@ -354,6 +354,19 @@ test('검색·필터 후 전체로 돌아가도 분야별 결과 건수와 빈 �
   assert.deepEqual(await slugs(page, true), allSlugs);
 });
 
+test('없는 글 주소(?post=)는 전체 목록 대신 찾을 수 없음 안내·전체 목록 링크·noindex 를 보여 준다', async (t) => {
+  const { page } = await openBlog(t);
+  await page.goto(`${origin}/blog.html?post=__no_such_case_20261218__`, { waitUntil: 'networkidle' });
+  await page.getByRole('heading', { name: '요청하신 글을 찾을 수 없습니다' }).waitFor();
+  assert.equal(await page.locator('#blogRoot .insights-grid').count(), 0, '전체 목록이 그대로 남아 있다');
+  assert.equal(await page.locator('#blogRoot a[href="blog.html"]').count() > 0, true, '전체 목록 링크가 없다');
+  assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex,nofollow');
+  // 있는 글 주소는 그대로 글로 열리고 noindex 가 붙지 않는다
+  await page.goto(`${origin}/blog.html?post=${encodeURIComponent(featuredSlug)}`, { waitUntil: 'networkidle' });
+  await page.locator('article.post').waitFor();
+  assert.equal(await page.locator('meta[name="robots"]').count(), 0, '실제 글에 noindex 가 붙었다');
+});
+
 test('정적 목록 복구 렌더도 동일한 세 분야와 가이드 분류를 사용한다', async (t) => {
   const { page } = await openBlog(t, { fallback: true });
   await assertFirstImagePriority(page);
