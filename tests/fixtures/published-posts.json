@@ -127,6 +127,7 @@
     {"slug": "jeonmin-expo-apartment-pipe-burst-repair-20261217", "date": "2026-12-17", "entryHash": "2e1aaf3b0098050dfa8f447aefc694975ee114897636d315ad46b70e0f09be61", "photosHash": "370cd0fc928b760a8dac3fe8c32df33a2e2aa6aa0a4a8b422db762eea372a8c7"},
     {"slug": "yongsan-school-block-wall-floor-groove-screed-20261229", "date": "2026-12-29", "entryHash": "32554fd0d6201d0efb147eeac4127c10846dc13843cec788ebff253d8900d0bd", "photosHash": "24ad46385195860fb8980999e2a8e721ee0599e8b3c57a513faaa20b4261cf23", "edited": "2026-12-29 대표 요청으로 현장 이름을 '용산동 외국인학교'로 고침"},
     {"slug": "yongsan-school-door-block-waterproof-20261228", "date": "2026-12-28", "entryHash": "79205f8c2dcf1f3a5308e5de45d6c3dab700b10c7932b5b185c2e0e7ae99302f", "photosHash": "d6437099c787c8e6f4f93fdea85b85dea24e664f1ab16066b0d2bfc9f3a410e0", "edited": "2026-12-29 대표 요청으로 현장 이름을 '용산동 외국인학교'로 고침"},
-    {"slug": "gwanpyeong-restaurant-floor-drain-endoscope-20261230", "date": "2026-12-30", "entryHash": "033c4601e3d163dc8f031287fd3551c938a0b345d2c9b414875b2b0a3bce80da", "photosHash": "68c3e376d07d332930a592531dded122daea959d59937a77735f5a2d886881d8"}
+    {"slug": "gwanpyeong-restaurant-floor-drain-endoscope-20261230", "date": "2026-12-30", "entryHash": "033c4601e3d163dc8f031287fd3551c938a0b345d2c9b414875b2b0a3bce80da", "photosHash": "68c3e376d07d332930a592531dded122daea959d59937a77735f5a2d886881d8"},
+    {"slug": "yongsan-school-wall-floor-screed-block-pipe-20261230", "date": "2026-12-30", "entryHash": "15852b84f28646c3a4631cb6c01784aaa1d2dbc2d7eba54ef8afe9c295c9435a", "photosHash": "2ad1ee3e1663c0c867270500cc7b7bb532668903406c1a0741ac272ae3332a3e"}
   ]
 }
